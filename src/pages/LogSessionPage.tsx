@@ -822,7 +822,7 @@ export const LogSessionPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-emerald-950/20 backdrop-blur-md border border-emerald-500/25 space-y-1 shadow-sm transition-all hover:border-emerald-500/50">
+                <div className="p-4 rounded-2xl bg-gradient-to-b from-emerald-950/30 to-[#011425]/70 backdrop-blur-md border border-emerald-500/30 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/90 block">
                     Accuracy Rate
                   </span>
@@ -834,28 +834,28 @@ export const LogSessionPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-sky-950/20 backdrop-blur-md border border-sky-500/25 space-y-1 shadow-sm transition-all hover:border-sky-500/50">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400/90 block">
+                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#1F4959]/40 to-[#011425]/70 backdrop-blur-md border border-[#5C7C89]/35 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#c4d4dc] block">
                     Target Completion
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-sky-300 tabular-nums tracking-tight">
+                  <div className="font-numeric text-3xl font-extrabold text-white tabular-nums tracking-tight">
                     {formatPercentage(liveMetrics.targetCompletion)}
                   </div>
-                  <span className="text-[11px] text-sky-400/70">
+                  <span className="text-[11px] text-[#8ca3af]">
                     Attempted / Target (Capped at 100%)
                   </span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-indigo-950/20 backdrop-blur-md border border-indigo-500/25 space-y-1 shadow-sm transition-all hover:border-indigo-500/50">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400/90 block">
+                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#1F4959]/30 to-[#011425]/70 backdrop-blur-md border border-white/10 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#c4d4dc] block">
                     Solving Velocity
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-indigo-300 tabular-nums tracking-tight">
+                  <div className="font-numeric text-3xl font-extrabold text-white tabular-nums tracking-tight">
                     {liveMetrics.questionsPerHour != null
                       ? `${liveMetrics.questionsPerHour}/hr`
                       : 'N/A'}
                   </div>
-                  <span className="text-[11px] text-indigo-400/70">
+                  <span className="text-[11px] text-[#8ca3af]">
                     Attempted / Study Hours
                   </span>
                 </div>

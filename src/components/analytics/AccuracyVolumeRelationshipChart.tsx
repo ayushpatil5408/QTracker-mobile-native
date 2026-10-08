@@ -149,8 +149,8 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
                   cx={xCenter}
                   cy={yDot}
                   r={isHovered ? 5 : 3.5}
-                  fill="#60a5fa"
-                  stroke="#0e1420"
+                  fill="#8AB2C2"
+                  stroke="#011425"
                   strokeWidth="2"
                   className="transition-all duration-fast"
                 />

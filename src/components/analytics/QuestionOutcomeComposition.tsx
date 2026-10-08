@@ -49,11 +49,11 @@ export const QuestionOutcomeComposition: React.FC<QuestionOutcomeCompositionProp
           </span>
         </div>
 
-        <div className="h-4 w-full rounded-md bg-surface-elevated overflow-hidden flex shadow-inner">
+        <div className="h-5 w-full rounded-full bg-[#011425]/80 p-0.5 border border-white/10 overflow-hidden flex shadow-[inset_0_2px_4px_rgba(1,20,37,0.8)]">
           {correct > 0 && (
             <div
               style={{ width: `${correctPct}%` }}
-              className="h-full bg-emerald-500 transition-all duration-standard"
+              className="h-full bg-emerald-500 rounded-l-full transition-all duration-standard shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]"
               title={`Correct: ${correct} (${correctPct}%)`}
             />
           )}

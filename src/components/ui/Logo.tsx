@@ -31,7 +31,7 @@ export const Logo: React.FC<LogoProps> = ({
       {/* Precision Trajectory Q Mark */}
       <div
         className={cn(
-          'relative rounded-lg bg-surface-elevated/80 border border-border flex items-center justify-center shrink-0 shadow-xs group-hover:border-primary/50 transition-colors duration-fast',
+          'relative rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] border border-white/15 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)] group-hover:border-primary/50 transition-colors duration-fast',
           iconSizes[size]
         )}
       >
@@ -53,11 +53,11 @@ export const Logo: React.FC<LogoProps> = ({
             strokeDasharray="50 12"
           />
           {/* Central target focal pip */}
-          <circle cx="15" cy="15" r="2.5" fill="#3b82f6" />
+          <circle cx="15" cy="15" r="2.5" fill="#5C7C89" />
           {/* Angular tracking trajectory ray (forming the Q leg) */}
           <path
             d="M17 17L25 25"
-            stroke="#3b82f6"
+            stroke="#5C7C89"
             strokeWidth="2.5"
             strokeLinecap="round"
           />

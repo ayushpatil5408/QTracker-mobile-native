@@ -108,7 +108,7 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({
                 </Badge>
               )}
               {isTimeOnly && (
-                <Badge variant="outline" size="sm" className="bg-sky-500/10 text-sky-400 border-sky-500/30">
+                <Badge variant="outline" size="sm" className="bg-[#5C7C89]/20 text-white border-[#5C7C89]/35">
                   Study Time Only
                 </Badge>
               )}
@@ -132,9 +132,9 @@ export const SessionDetailDrawer: React.FC<SessionDetailDrawerProps> = ({
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {/* Duration */}
-              <div className="p-3.5 rounded-xl bg-surface-muted/40 backdrop-blur-sm border border-white/[0.06]">
+              <div className="p-3.5 rounded-2xl bg-gradient-to-b from-[#1F4959]/30 to-[#011425]/60 backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.12)]">
                 <div className="text-[10px] uppercase font-semibold text-text-muted flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-sky-400" />
+                  <Clock className="w-3 h-3 text-primary" />
                   Duration
                 </div>
                 <div className="font-numeric text-lg font-bold text-text-primary mt-1 tracking-tight">

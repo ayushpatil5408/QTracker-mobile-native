@@ -48,7 +48,7 @@ export const TopNav: React.FC = () => {
   const displayName = profile?.displayName || (user?.user_metadata?.display_name as string) || 'Aspirant';
 
   return (
-    <header className="h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] border-b border-white/[0.07] bg-surface/75 backdrop-blur-xl sticky top-0 z-20 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 shadow-sm">
+    <header className="h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] border-b border-white/[0.08] bg-gradient-to-r from-[#1F4959]/30 via-[#011425]/80 to-[#1F4959]/20 backdrop-blur-2xl sticky top-0 z-20 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 shadow-sm">
       {/* Mobile Branding — Simplified Aggressively */}
       <div className="flex items-center gap-2 md:hidden">
         <Link to={ROUTES.DASHBOARD} className="flex items-center">
@@ -61,7 +61,7 @@ export const TopNav: React.FC = () => {
         <span className="font-semibold text-text-primary tracking-tight">
           {getContextLabel(location.pathname)}
         </span>
-        <span className="text-border-strong">/</span>
+        <span className="text-[#5C7C89]/60">/</span>
         <span className="text-text-muted font-medium">{todayDateString}</span>
       </div>
 
@@ -78,7 +78,7 @@ export const TopNav: React.FC = () => {
               className="text-xs h-8 px-3"
             >
               <span>Log Session</span>
-              <kbd className="hidden lg:inline-block ml-1.5 px-1 py-0.2 text-[10px] bg-primary-hover/50 rounded font-mono border border-primary-foreground/20">
+              <kbd className="hidden lg:inline-block ml-1.5 px-1 py-0.2 text-[10px] bg-black/30 rounded font-mono border border-white/20">
                 ⌘L
               </kbd>
             </Button>
@@ -92,7 +92,7 @@ export const TopNav: React.FC = () => {
               ariaLabel="View notifications inbox"
               size="sm"
               variant="outline"
-              className="h-8 w-8 text-text-secondary hover:text-text-primary"
+              className="h-8 w-8 text-text-secondary hover:text-white"
             />
             {/* Unread notification pip */}
             <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary" />
@@ -102,10 +102,10 @@ export const TopNav: React.FC = () => {
         <Link
           to={ROUTES.PROFILE}
           aria-label="User profile"
-          className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-surface-elevated/60 transition-colors"
+          className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-white/[0.06] transition-colors"
         >
           <div
-            className="w-7 h-7 rounded-full bg-surface-elevated border border-border flex items-center justify-center text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors duration-fast"
+            className="w-7 h-7 rounded-full bg-gradient-to-b from-[#1F4959] to-[#011425] border border-white/15 flex items-center justify-center text-text-secondary hover:text-white hover:border-[#5C7C89] transition-all shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
             title={`Signed in as ${displayName}`}
           >
             <User className="w-3.5 h-3.5" />

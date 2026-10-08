@@ -18,13 +18,13 @@ export const Sidebar: React.FC = () => {
   return (
     <aside
       aria-label="Desktop Navigation Instrument Panel"
-      className="hidden md:flex flex-col w-64 border-r border-white/[0.07] bg-surface/75 backdrop-blur-xl shrink-0 h-screen sticky top-0 z-30 select-none shadow-md"
+      className="hidden md:flex flex-col w-64 border-r border-white/[0.08] bg-gradient-to-b from-[#1F4959]/35 via-[#011425]/90 to-[#011425] backdrop-blur-2xl shrink-0 h-screen sticky top-0 z-30 select-none shadow-2xl"
     >
       {/* Brand Header */}
-      <div className="p-5 border-b border-border/60">
+      <div className="p-5 border-b border-white/[0.08]">
         <NavLink
           to="/dashboard"
-          className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
+          className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
         >
           <Logo size="md" showWordmark={true} showTagline={true} />
         </NavLink>
@@ -43,10 +43,10 @@ export const Sidebar: React.FC = () => {
               to={item.path}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center justify-between gap-3 px-3 py-2.5 rounded-md text-xs font-medium transition-all duration-fast',
+                  'group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-fast',
                   isActive
-                    ? 'bg-primary/15 text-primary font-semibold shadow-xs border-l-2 border-primary'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated/60'
+                    ? 'bg-gradient-to-r from-[#5C7C89]/30 to-[#1F4959]/30 text-white font-semibold border-l-2 border-[#5C7C89] shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_2px_8px_rgba(1,20,37,0.4)]'
+                    : 'text-text-secondary hover:text-white hover:bg-white/[0.06]'
                 )
               }
             >
@@ -59,7 +59,7 @@ export const Sidebar: React.FC = () => {
               </div>
               {item.badgeKey && (
                 <span
-                  className="w-2 h-2 rounded-full bg-primary ring-2 ring-primary/20"
+                  className="w-2 h-2 rounded-full bg-primary ring-2 ring-primary/30"
                   title="Unread alerts"
                 />
               )}
@@ -68,7 +68,7 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Secondary Navigation */}
-        <div className="space-y-1 pt-2 border-t border-border-subtle/60">
+        <div className="space-y-1 pt-2 border-t border-white/[0.06]">
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
             Preferences
           </div>
@@ -78,10 +78,10 @@ export const Sidebar: React.FC = () => {
               to={item.path}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-medium transition-all duration-fast',
+                  'group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-fast',
                   isActive
-                    ? 'bg-primary/15 text-primary font-semibold shadow-xs border-l-2 border-primary'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated/60'
+                    ? 'bg-gradient-to-r from-[#5C7C89]/30 to-[#1F4959]/30 text-white font-semibold border-l-2 border-[#5C7C89] shadow-[inset_0_1px_1px_rgba(255,255,255,0.18)]'
+                    : 'text-text-secondary hover:text-white hover:bg-white/[0.06]'
                 )
               }
             >
@@ -95,7 +95,7 @@ export const Sidebar: React.FC = () => {
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full group flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-medium text-text-secondary hover:text-danger hover:bg-danger/10 transition-all duration-fast text-left"
+            className="w-full group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium text-text-secondary hover:text-danger hover:bg-danger/10 transition-all duration-fast text-left"
           >
             <LogOut className="w-4 h-4 transition-transform duration-fast group-hover:scale-105" />
             <span>Sign Out</span>
@@ -104,8 +104,8 @@ export const Sidebar: React.FC = () => {
       </nav>
 
       {/* Cockpit Instrument Status Footer */}
-      <div className="p-3.5 border-t border-border/60 bg-surface-muted/30">
-        <div className="p-2.5 rounded-md bg-surface-elevated/50 border border-border-subtle/80 flex items-center justify-between">
+      <div className="p-3.5 border-t border-white/[0.06] bg-[#011425]/70">
+        <div className="p-2.5 rounded-xl bg-gradient-to-r from-[#1F4959]/40 to-[#011425]/60 border border-white/[0.08] flex items-center justify-between shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]">
           <div className="flex items-center gap-2 text-[11px]">
             <Activity className="w-3.5 h-3.5 text-emerald-400" />
             <span className="text-text-secondary font-medium">Cockpit Core</span>

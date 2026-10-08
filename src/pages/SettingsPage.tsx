@@ -260,7 +260,7 @@ export const SettingsPage: React.FC = () => {
       <Card variant="glass">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] text-white border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)]">
               <Target className="w-4 h-4" />
             </div>
             <div>

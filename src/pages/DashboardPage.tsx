@@ -208,16 +208,16 @@ export const DashboardPage: React.FC = () => {
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-white/[0.08]">
         <div className="space-y-2">
           <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-sky-500/15 border border-sky-500/30 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.2)]">
+            <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-[#5C7C89]/25 border border-[#5C7C89]/40 text-white shadow-[0_2px_8px_rgba(1,20,37,0.4),inset_0_1px_1px_rgba(255,255,255,0.2)]">
               Cockpit Live
             </span>
-            <span className="text-border">/</span>
+            <span className="text-[#5C7C89]/40">/</span>
             <span className="text-xs text-text-muted flex items-center gap-1 font-medium">
               <Calendar className="w-3.5 h-3.5 text-primary/70" />
               {todayFormatted}
             </span>
           </div>
-          <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-sky-200 bg-clip-text text-transparent">
+          <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-white to-[#c8d8e0] bg-clip-text text-transparent">
             {getGreeting()}, Aspirant
           </h1>
           <p className="text-xs sm:text-sm text-text-secondary max-w-xl leading-relaxed">

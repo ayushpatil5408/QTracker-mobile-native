@@ -86,8 +86,8 @@ export const AccuracyTrendChart: React.FC<AccuracyTrendChartProps> = ({
       >
         <defs>
           <linearGradient id="accuracyAreaGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="#5C7C89" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#5C7C89" stopOpacity="0.0" />
           </linearGradient>
         </defs>
 
@@ -123,7 +123,7 @@ export const AccuracyTrendChart: React.FC<AccuracyTrendChartProps> = ({
             key={sIdx}
             d={d}
             fill="none"
-            stroke="#3b82f6"
+            stroke="#5C7C89"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -155,7 +155,7 @@ export const AccuracyTrendChart: React.FC<AccuracyTrendChartProps> = ({
                   y1={paddingTop}
                   x2={x}
                   y2={paddingTop + chartHeight}
-                  stroke="#3b82f6"
+                  stroke="#5C7C89"
                   strokeWidth="1.5"
                   strokeDasharray="2 2"
                   className="opacity-60"
@@ -168,8 +168,8 @@ export const AccuracyTrendChart: React.FC<AccuracyTrendChartProps> = ({
                   cx={x}
                   cy={y}
                   r={isHovered ? 6 : 3.5}
-                  fill={isHovered ? '#60a5fa' : '#3b82f6'}
-                  stroke="#0e1420"
+                  fill={isHovered ? '#8AB2C2' : '#5C7C89'}
+                  stroke="#011425"
                   strokeWidth="2"
                   className="cursor-pointer transition-all duration-fast"
                   onMouseEnter={() => setHoveredIndex(idx)}

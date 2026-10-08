@@ -8,19 +8,19 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = 'default', children, ...props }, ref) => {
     const variants = {
-      default: 'bg-surface/85 backdrop-blur-md border border-border/80 shadow-xs',
-      elevated: 'bg-surface-elevated/90 backdrop-blur-lg border border-border/90 shadow-sm',
-      glass: 'glass-card',
-      subtle: 'bg-surface-muted/50 backdrop-blur-sm border border-border-subtle/80',
+      default: 'clay-glass-card',
+      elevated: 'clay-glass-panel',
+      glass: 'clay-glass-card',
+      subtle: 'bg-surface-muted/60 backdrop-blur-md border border-white/[0.08] shadow-xs',
       interactive:
-        'bg-surface/85 backdrop-blur-md border border-border/80 hover:border-primary/40 hover:bg-surface-elevated/80 transition-all duration-fast cursor-pointer shadow-xs hover:shadow-glow',
+        'clay-glass-card hover:border-primary/50 hover:bg-surface-elevated/75 transition-all duration-standard cursor-pointer hover:shadow-lg hover:-translate-y-0.5',
       ghost: 'bg-transparent border border-transparent',
     };
 
     return (
       <div
         ref={ref}
-        className={cn('rounded-xl overflow-hidden', variants[variant], className)}
+        className={cn('rounded-2xl overflow-hidden', variants[variant], className)}
         {...props}
       >
         {children}

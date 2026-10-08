@@ -77,14 +77,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={Boolean(errorMessage)}
             aria-describedby={errorMessage ? errorId : helperText ? helperId : undefined}
             className={cn(
-              'w-full bg-surface/75 backdrop-blur-md border rounded-lg text-sm text-text-primary placeholder:text-text-muted/50 transition-all duration-fast px-3.5 py-2.5',
-              'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/80 shadow-xs',
+              'w-full bg-[#011425]/60 backdrop-blur-md border rounded-xl text-sm text-text-primary placeholder:text-text-muted/50 transition-all duration-standard px-3.5 py-2.5',
+              'shadow-[inset_0_2px_4px_rgba(1,20,37,0.8),inset_0_1px_2px_rgba(0,0,0,0.5),0_1px_1px_rgba(255,255,255,0.06)]',
+              'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/80',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               leftAddon ? 'pl-9' : '',
               resolvedRightAddon ? 'pr-9' : '',
               errorMessage
                 ? 'border-danger/80 focus:ring-danger/30 text-rose-200'
-                : 'border-border/80 hover:border-border-strong hover:bg-surface-elevated/60',
+                : 'border-border/80 hover:border-[#5C7C89]/60 hover:bg-[#011425]/75',
               className
             )}
             {...props}

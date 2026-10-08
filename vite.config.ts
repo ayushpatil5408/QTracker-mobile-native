@@ -27,8 +27,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        theme_color: '#0b0f19',
-        background_color: '#0b0f19',
+        theme_color: '#011425',
+        background_color: '#011425',
         categories: ['education', 'productivity'],
         icons: [
           {

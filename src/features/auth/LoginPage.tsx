@@ -136,8 +136,8 @@ export const LoginPage: React.FC = () => {
           {/* Social Authentication */}
           <Button
             type="button"
-            variant="outline"
-            className="w-full text-xs font-medium border-border hover:bg-surface-elevated/70 flex items-center justify-center gap-2.5 py-2.5 transition-colors"
+            variant="secondary"
+            className="w-full text-xs font-medium flex items-center justify-center gap-2.5 py-2.5 transition-all"
             onClick={handleGoogleSignIn}
             isLoading={isGoogleSubmitting}
             disabled={isSubmitting || isGoogleSubmitting}

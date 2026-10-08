@@ -51,10 +51,10 @@ export const SubjectPerformanceMatrix: React.FC<SubjectPerformanceMatrixProps> =
                     <div className="flex justify-between text-[10px] font-mono text-text-muted">
                       <span>{sub.effortSharePercent}%</span>
                     </div>
-                    <div className="h-1.5 w-full bg-surface-elevated rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-[#011425]/80 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-[inset_0_1px_2px_rgba(1,20,37,0.8)]">
                       <div
                         style={{ width: `${sub.effortSharePercent}%` }}
-                        className="h-full bg-primary rounded-full"
+                        className="h-full bg-gradient-to-r from-[#1F4959] to-[#5C7C89] rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]"
                       />
                     </div>
                   </div>

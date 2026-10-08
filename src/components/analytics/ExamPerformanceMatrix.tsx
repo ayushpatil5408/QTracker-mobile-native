@@ -57,12 +57,14 @@ export const ExamPerformanceMatrix: React.FC<ExamPerformanceMatrixProps> = ({
                     <div className="flex justify-between text-[10px] font-mono text-text-muted">
                       <span>{ex.effortSharePercent}%</span>
                     </div>
-                    <div className="h-1.5 w-full bg-surface-elevated rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-[#011425]/80 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-[inset_0_1px_2px_rgba(1,20,37,0.8)]">
                       <div
                         style={{ width: `${ex.effortSharePercent}%` }}
                         className={cn(
-                          'h-full rounded-full',
-                          ex.examId === null ? 'bg-text-secondary' : 'bg-primary'
+                          'h-full rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]',
+                          ex.examId === null
+                            ? 'bg-slate-400'
+                            : 'bg-gradient-to-r from-[#1F4959] to-[#5C7C89]'
                         )}
                       />
                     </div>
