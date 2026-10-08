@@ -1,0 +1,151 @@
+import { describe, it, expect } from 'vitest';
+import {
+  calculateAttempted,
+  calculateOutcomeTotal,
+  calculateAccuracy,
+  calculateTargetCompletion,
+  calculateAttemptRate,
+  calculateWrongRate,
+  calculateSkipRate,
+  calculateQuestionsPerHour,
+  calculateCorrectQuestionsPerHour,
+  computeMetrics,
+  aggregatePeriodSummary,
+} from '@/lib/metrics';
+import type { StudySession } from '@/types';
+
+describe('QTracker Analytics Calculation Engine (PRD Section 7 & 18.1)', () => {
+  it('correctly calculates attempted = correct + wrong (PRD Section 7.1)', () => {
+    // Skipped questions are NOT attempts
+    expect(calculateAttempted(72, 18)).toBe(90);
+    expect(calculateAttempted(0, 0)).toBe(0);
+  });
+
+  it('correctly calculates outcome total = correct + wrong + skipped', () => {
+    expect(calculateOutcomeTotal(72, 18, 10)).toBe(100);
+  });
+
+  it('returns null (N/A) for accuracy when attempted is 0 (PRD Section 18.1)', () => {
+    expect(calculateAccuracy(0, 0)).toBeNull();
+  });
+
+  it('tests individual calculation functions in isolation', () => {
+    expect(calculateTargetCompletion(90, 100)).toBe(90.0);
+    expect(calculateTargetCompletion(120, 100)).toBe(100.0); // capped at 100%
+    expect(calculateTargetCompletion(50, 0)).toBeNull();
+
+    expect(calculateAttemptRate(45, 50)).toBe(90.0);
+    expect(calculateAttemptRate(45, 0)).toBeNull();
+
+    expect(calculateWrongRate(18, 90)).toBe(20.0);
+    expect(calculateWrongRate(0, 0)).toBeNull();
+
+    expect(calculateSkipRate(10, 100)).toBe(10.0);
+    expect(calculateSkipRate(0, 0)).toBeNull();
+
+    expect(calculateQuestionsPerHour(60, 60)).toBe(60.0);
+    expect(calculateQuestionsPerHour(30, 0)).toBeNull();
+
+    expect(calculateCorrectQuestionsPerHour(45, 60)).toBe(45.0);
+    expect(calculateCorrectQuestionsPerHour(0, 60)).toBeNull();
+  });
+
+  it('computes PRD benchmark test case: 100 target, 72 correct, 18 wrong, 10 skipped', () => {
+    // PRD Section 18.1: 100 target, 72 correct, 18 wrong, 10 skipped
+    // -> attempted 90, accuracy 80.0%, completion 90.0%
+    const metrics = computeMetrics({
+      target: 100,
+      correct: 72,
+      wrong: 18,
+      skipped: 10,
+      durationMinutes: 60,
+    });
+
+    expect(metrics.attempted).toBe(90);
+    expect(metrics.questionOutcomeTotal).toBe(100);
+    expect(metrics.accuracy).toBe(80.0);
+    expect(metrics.targetCompletion).toBe(90.0);
+    expect(metrics.attemptRate).toBe(90.0);
+    expect(metrics.wrongRate).toBe(20.0);
+    expect(metrics.skipRate).toBe(10.0);
+    expect(metrics.questionsPerHour).toBe(90.0);
+    expect(metrics.correctQuestionsPerHour).toBe(72.0);
+  });
+
+  it('handles target 0 gracefully with null for target-based percentages', () => {
+    const metrics = computeMetrics({
+      target: 0,
+      correct: 25,
+      wrong: 5,
+      skipped: 0,
+      durationMinutes: 30,
+    });
+
+    expect(metrics.targetCompletion).toBeNull();
+    expect(metrics.attemptRate).toBeNull();
+    expect(metrics.correctRate).toBeNull();
+    expect(metrics.accuracy).toBe(83.3);
+  });
+
+  it('handles study time only with no questions correctly', () => {
+    // Only study time, no questions: time metrics valid, question metrics null
+    const metrics = computeMetrics({
+      durationMinutes: 120,
+      correct: 0,
+      wrong: 0,
+      skipped: 0,
+      target: null,
+    });
+
+    expect(metrics.attempted).toBe(0);
+    expect(metrics.accuracy).toBeNull();
+    expect(metrics.questionsPerHour).toBeNull();
+  });
+
+  it('strictly aggregates period accuracy by weighting numerators and denominators (PRD Section 7.2)', () => {
+    // Session A: 10 attempts, 10 correct (100% accuracy)
+    // Session B: 100 attempts, 50 correct (50% accuracy)
+    // Direct average would be (100 + 50) / 2 = 75% -> INCORRECT
+    // True weighted: (10 + 50) / (10 + 100) = 60 / 110 = 54.5% -> CORRECT
+    const sessions: StudySession[] = [
+      {
+        id: 's1',
+        userId: 'u1',
+        subjectId: 'physics',
+        examId: null, // No exam
+        studyDate: '2026-10-01',
+        durationMinutes: 30,
+        targetQuestions: 10,
+        correctQuestions: 10,
+        wrongQuestions: 0,
+        skippedQuestions: 0,
+        notes: null,
+        createdAt: '2026-10-01T10:00:00Z',
+        updatedAt: '2026-10-01T10:00:00Z',
+      },
+      {
+        id: 's2',
+        userId: 'u1',
+        subjectId: 'physics',
+        examId: 'neet_pg',
+        studyDate: '2026-10-02',
+        durationMinutes: 90,
+        targetQuestions: 100,
+        correctQuestions: 50,
+        wrongQuestions: 50,
+        skippedQuestions: 0,
+        notes: null,
+        createdAt: '2026-10-02T10:00:00Z',
+        updatedAt: '2026-10-02T10:00:00Z',
+      },
+    ];
+
+    const summary = aggregatePeriodSummary(sessions);
+
+    expect(summary.totalStudyMinutes).toBe(120);
+    expect(summary.totalSessions).toBe(2);
+    expect(summary.activeStudyDays).toBe(2);
+    expect(summary.metrics.attempted).toBe(110);
+    expect(summary.metrics.accuracy).toBe(54.5);
+  });
+});
