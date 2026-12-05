@@ -4,10 +4,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true';
+
 export default defineConfig({
   plugins: [
     react(),
-    VitePWA({
+    ...(!isCapacitorBuild
+      ? [
+          VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: [
@@ -93,6 +97,8 @@ export default defineConfig({
         ],
       },
     }),
+        ]
+      : []),
   ],
   resolve: {
     alias: {
