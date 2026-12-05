@@ -84,3 +84,21 @@
 - **Phase 7**: Update & expand Vitest suite (in-memory `sql.js` tests for migrations, CRUD, alert dedup, backup/restore round-trip, CSV, archiving), add 1,000-session dev seeder, verify 360px chart responsiveness & `tsc`/`lint`.
 - **Phase 8**: `npx cap sync`, Android debug APK build & iOS Xcode project verification + physical device/simulator runbook.
 - **Phase 9**: Update `README.md` with mobile setup, build/run instructions, local storage/backup guide, and troubleshooting.
+
+
+---
+
+## 4. Implementation Notes & Pinned Plugins
+
+### 4.1 Installed Capacitor & Storage Dependencies
+- `@capacitor/core@^6.2.0`, `@capacitor/cli@^6.2.0`, `@capacitor/ios@^6.2.0`, `@capacitor/android@^6.2.0`
+- `@capacitor-community/sqlite@^6.0.2`, `jeep-sqlite@^2.8.0`, `sql.js@^1.17.0`
+- `@capacitor/app@^6.0.3`, `@capacitor/haptics@^6.0.3`, `@capacitor/keyboard@^6.0.4`, `@capacitor/status-bar@^6.0.3`, `@capacitor/splash-screen@^6.0.4`
+- `@capacitor/local-notifications@^6.1.3`, `@capacitor/filesystem@^6.0.4`, `@capacitor/share@^6.0.4`, `@capacitor/preferences@^6.0.4`
+- `@aparajita/capacitor-biometric-auth@^8.0.2`, `@aparajita/capacitor-secure-storage@^6.0.1`
+- `@fontsource/plus-jakarta-sans@^5.3.0`, `@fontsource/outfit@^5.3.0`, `@fontsource/jetbrains-mono@^5.3.0`
+- `@capacitor/assets@^4.0.0`
+
+### 4.2 Phase 8 Verification Notes
+- **Android**: `npx cap sync android` + `./gradlew assembleDebug` succeeded using Gradle 8.9 (`gradle-wrapper.properties` updated from `8.2.1-all` due to `services.gradle.org` timeout in wrapper download, using locally cached `gradle-8.9-bin`). Produced `android/app/build/outputs/apk/debug/app-debug.apk`.
+- **iOS**: `npx cap copy ios` synced `dist/` into `ios/App/App/public/` and `Info.plist` includes `NSFaceIDUsageDescription`. CocoaPods (`pod`) is not installed on this host, so `cd ios/App && pod install` must be run once on a macOS environment with CocoaPods before building in Xcode.
