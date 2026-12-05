@@ -9,6 +9,7 @@ import {
   listExams,
   evaluateAndNotifyLocalAlerts,
 } from '@/services';
+import { triggerWarningHaptic } from '@/lib/haptics';
 import type { StudySessionWithRelations, Subject, Exam } from '@/types';
 import {
   filterHistorySessions,
@@ -160,6 +161,7 @@ export const HistoryPage: React.FC = () => {
         setIsDrawerOpen(false);
         setSelectedSession(null);
       }
+      void triggerWarningHaptic();
       void evaluateAndNotifyLocalAlerts();
     }
     setDeletingId(null);

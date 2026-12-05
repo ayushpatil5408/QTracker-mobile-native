@@ -30,6 +30,7 @@ import {
 import { updateNotificationPreferences } from '@/services/notifications';
 import { scheduleWeeklyBackupReminder } from '@/services/localNotifications';
 import { useAuth } from '@/context/AuthContext';
+import { triggerSuccessHaptic, triggerWarningHaptic } from '@/lib/haptics';
 
 interface DataSafetyCardProps {
   weeklyBackupReminderEnabled: boolean;
@@ -67,6 +68,7 @@ export const DataSafetyCard: React.FC<DataSafetyCardProps> = ({
         'application/json'
       );
       setStatusMessage('Full JSON backup exported successfully.');
+      void triggerSuccessHaptic();
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Failed to export JSON backup.'
@@ -164,6 +166,7 @@ export const DataSafetyCard: React.FC<DataSafetyCardProps> = ({
     setErrorMessage(null);
     try {
       await deleteAllData();
+      void triggerWarningHaptic();
       setDeleteStep(0);
       await refreshProfile();
     } catch (err) {

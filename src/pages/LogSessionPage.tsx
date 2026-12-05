@@ -25,6 +25,7 @@ import {
 } from '@/services';
 import { useAuth } from '@/context/AuthContext';
 import { useDraftManager } from '@/hooks/useDraftManager';
+import { triggerSuccessHaptic } from '@/lib/haptics';
 import { DraftRecoveryBanner } from '@/components/sessions/DraftRecoveryBanner';
 import { DraftStatusIndicator } from '@/components/sessions/DraftStatusIndicator';
 import type { Subject, Exam, StudySessionDraft } from '@/types';
@@ -271,6 +272,7 @@ export const LogSessionPage: React.FC = () => {
         setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
       } else {
         setIsSavedFeedback(true);
+        void triggerSuccessHaptic();
         await clearActiveDraft();
         setTargetQuestions('');
         setCorrectQuestions('');
