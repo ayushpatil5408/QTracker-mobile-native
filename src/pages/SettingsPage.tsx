@@ -28,6 +28,9 @@ import {
   getNotificationPreferences,
   updateNotificationPreferences,
 } from '@/services/notifications';
+import { scheduleDailyReminder } from '@/services/localNotifications';
+import { DataSafetyCard } from '@/components/settings/DataSafetyCard';
+import { AppLockCard } from '@/components/settings/AppLockCard';
 
 export const SettingsPage: React.FC = () => {
   // Alert Preferences State
@@ -35,8 +38,10 @@ export const SettingsPage: React.FC = () => {
   const [timeAlerts, setTimeAlerts] = useState(true);
   const [volumeAlerts, setVolumeAlerts] = useState(false);
   const [consistencyAlerts, setConsistencyAlerts] = useState(true);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [emailEnabled, setEmailEnabled] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(true);
+  const [dailyReminderEnabled, setDailyReminderEnabled] = useState(false);
+  const [dailyReminderTime, setDailyReminderTime] = useState('20:00');
+  const [weeklyBackupReminderEnabled, setWeeklyBackupReminderEnabled] = useState(false);
 
   // Targets State
   const [targetQuestions, setTargetQuestions] = useState('');
@@ -58,8 +63,20 @@ export const SettingsPage: React.FC = () => {
         setTimeAlerts(res.data.timeAlerts);
         setVolumeAlerts(res.data.volumeAlerts);
         setConsistencyAlerts(res.data.consistencyAlerts);
-        setPushEnabled(res.data.pushEnabled);
-        setEmailEnabled(res.data.emailEnabled);
+        setPushEnabled(res.data.notificationsEnabled);
+        setDailyReminderEnabled(res.data.dailyReminderEnabled);
+        setDailyReminderTime(res.data.dailyReminderTime);
+        setWeeklyBackupReminderEnabled(res.data.weeklyBackupReminderEnabled);
+        setTargetQuestions(
+          res.data.dailyTargetQuestions != null
+            ? String(res.data.dailyTargetQuestions)
+            : ''
+        );
+        setTargetDuration(
+          res.data.dailyTargetMinutes != null
+            ? String(res.data.dailyTargetMinutes)
+            : ''
+        );
       }
       if (isMounted) {
         setIsLoading(false);
@@ -81,16 +98,52 @@ export const SettingsPage: React.FC = () => {
       timeAlerts,
       volumeAlerts,
       consistencyAlerts,
-      pushEnabled,
-      emailEnabled,
+      notificationsEnabled: pushEnabled,
+      dailyReminderEnabled,
+      dailyReminderTime,
     });
+
+    if (!res.error) {
+      await scheduleDailyReminder(dailyReminderEnabled, dailyReminderTime);
+    }
 
     setIsSaving(false);
 
     if (res.error) {
       setSaveError(res.error);
     } else {
-      setSaveSuccess('Alert preferences successfully saved to your student profile.');
+      setSaveSuccess('Alert preferences successfully saved to your device.');
+    }
+  };
+
+  const handleSaveTargets = async () => {
+    setSaveSuccess(null);
+    setSaveError(null);
+    setIsSaving(true);
+
+    const parsedQuestions = targetQuestions.trim()
+      ? Number.parseInt(targetQuestions, 10)
+      : null;
+    const parsedMinutes = targetDuration.trim()
+      ? Number.parseInt(targetDuration, 10)
+      : null;
+
+    const res = await updateNotificationPreferences({
+      dailyTargetQuestions:
+        parsedQuestions !== null && Number.isFinite(parsedQuestions)
+          ? Math.max(0, parsedQuestions)
+          : null,
+      dailyTargetMinutes:
+        parsedMinutes !== null && Number.isFinite(parsedMinutes)
+          ? Math.max(0, parsedMinutes)
+          : null,
+    });
+
+    setIsSaving(false);
+    if (res.error) {
+      setSaveError(res.error);
+    } else {
+      setSaveSuccess('Daily target settings saved.');
     }
   };
 
@@ -231,7 +284,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
           <Badge variant="outline" size="sm">
-            Phase 5 PWA
+            Local Device
           </Badge>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -241,18 +294,29 @@ export const SettingsPage: React.FC = () => {
               setPushEnabled(val);
               if (saveSuccess) setSaveSuccess(null);
             }}
-            label="Browser Push Notifications"
-            description="Receive critical performance alert notifications on your desktop or mobile device."
+            label="Local OS Notifications"
+            description="Show on-device notifications when baseline performance alerts are detected."
           />
           <Switch
-            checked={emailEnabled}
+            checked={dailyReminderEnabled}
             onChange={(val) => {
-              setEmailEnabled(val);
+              setDailyReminderEnabled(val);
               if (saveSuccess) setSaveSuccess(null);
             }}
-            label="Weekly Email Performance Digest"
-            description="Receive a weekly objective summary of study time and accuracy trends."
+            label="Daily Study Reminder"
+            description="Schedule a daily local reminder to log your study session."
           />
+          {dailyReminderEnabled && (
+            <div className="flex items-center justify-between gap-4 pt-1">
+              <span className="text-xs text-text-secondary">Reminder Time</span>
+              <input
+                type="time"
+                value={dailyReminderTime}
+                onChange={(e) => setDailyReminderTime(e.target.value)}
+                className="min-h-[40px] rounded-xl bg-[#011425]/70 border border-white/15 px-3 py-1.5 text-xs text-white font-mono"
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -301,11 +365,26 @@ export const SettingsPage: React.FC = () => {
         </CardContent>
         <CardFooter className="flex justify-between items-center border-t border-white/[0.06]">
           <span className="text-xs text-text-muted">Targets can be adjusted anytime</span>
-          <Button variant="primary" size="sm" leftIcon={<Save className="w-3.5 h-3.5" />}>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={isSaving}
+            onClick={() => void handleSaveTargets()}
+            leftIcon={<Save className="w-3.5 h-3.5" />}
+          >
             Save Target Settings
           </Button>
         </CardFooter>
       </Card>
+
+      {/* App Lock & Biometrics */}
+      <AppLockCard />
+
+      {/* Data Safety, Backups & Export */}
+      <DataSafetyCard
+        weeklyBackupReminderEnabled={weeklyBackupReminderEnabled}
+        onWeeklyBackupReminderChange={setWeeklyBackupReminderEnabled}
+      />
 
       {/* PWA Standalone Experience & App Shell Status */}
       <PWAStatusCard />
