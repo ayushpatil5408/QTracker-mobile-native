@@ -31,6 +31,7 @@ import { updateNotificationPreferences } from '@/services/notifications';
 import { scheduleWeeklyBackupReminder } from '@/services/localNotifications';
 import { useAuth } from '@/context/AuthContext';
 import { triggerSuccessHaptic, triggerWarningHaptic } from '@/lib/haptics';
+import { seedRealisticSessions } from '@/db/seedPerformance';
 
 interface DataSafetyCardProps {
   weeklyBackupReminderEnabled: boolean;
@@ -352,6 +353,33 @@ export const DataSafetyCard: React.FC<DataSafetyCardProps> = ({
             description="Receive a weekly local notification reminding you to export a backup."
           />
         </div>
+
+        {import.meta.env.DEV && (
+          <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-text-secondary">
+                Dev Performance Seeder
+              </p>
+              <p className="text-[11px] text-text-muted">
+                Insert 1,000 realistic study sessions to benchmark mobile charts.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void seedRealisticSessions(1000)
+                  .then((n) => setStatusMessage(`Seeded ${n} realistic study sessions.`))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Seed 1,000 Sessions
+            </Button>
+          </div>
+        )}
 
         {/* Delete All Data (Double Confirmation) */}
         <div className="pt-3 border-t border-white/[0.08] space-y-2">
