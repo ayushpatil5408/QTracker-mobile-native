@@ -406,7 +406,7 @@ export async function processAndPersistAlerts(
     }
 
     // 1. Fetch user notification preferences
-    const prefsResult = await getNotificationPreferences(explicitUserId);
+    const prefsResult = await getNotificationPreferences();
     const prefs = prefsResult.data;
 
     // Filter by preferences
@@ -460,17 +460,14 @@ export async function processAndPersistAlerts(
 
     for (const alert of newAlertsToPersist) {
       const fullBody = formatNotificationBodyWithEvidence(alert.body, alert.evidence);
-      const res = await createNotification(
-        {
-          type: alert.type,
-          title: alert.title,
-          body: fullBody,
-          severity: alert.severity,
-          relatedDate: alert.relatedDate,
-          alertFingerprint: alert.evidence.fingerprint,
-        },
-        explicitUserId
-      );
+      const res = await createNotification({
+        type: alert.type,
+        title: alert.title,
+        body: fullBody,
+        severity: alert.severity,
+        relatedDate: alert.relatedDate,
+        alertFingerprint: alert.evidence.fingerprint,
+      });
 
       if (res.data) {
         persisted.push(alert);

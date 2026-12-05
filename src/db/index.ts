@@ -1,9 +1,17 @@
 import type { DatabaseAdapter } from './adapter';
 import { CapacitorSqliteAdapter } from './capacitorAdapter';
+import { SqlJsMemoryAdapter } from './sqlJsAdapter';
 import { runMigrations } from './migrations';
 
 let dbInstance: DatabaseAdapter | null = null;
 let initPromise: Promise<DatabaseAdapter> | null = null;
+
+function isTestEnvironment(): boolean {
+  return (
+    typeof process !== 'undefined' &&
+    Boolean(process.env?.VITEST || process.env?.NODE_ENV === 'test')
+  );
+}
 
 /**
  * Initializes the singleton SQLite database and runs pending migrations.
@@ -15,7 +23,9 @@ export async function initDatabase(): Promise<DatabaseAdapter> {
   }
   if (!initPromise) {
     initPromise = (async () => {
-      const adapter = await CapacitorSqliteAdapter.create();
+      const adapter = isTestEnvironment()
+        ? await SqlJsMemoryAdapter.create()
+        : await CapacitorSqliteAdapter.create();
       await runMigrations(adapter);
       dbInstance = adapter;
       return adapter;

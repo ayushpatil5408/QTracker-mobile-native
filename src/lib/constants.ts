@@ -14,13 +14,6 @@ export const ROUTES = {
   INBOX: '/inbox',
   PROFILE: '/profile',
   SETTINGS: '/settings',
-
-  // Auth Routes
-  AUTH_LOGIN: '/login',
-  AUTH_SIGNUP: '/signup',
-  AUTH_FORGOT_PASSWORD: '/forgot-password',
-  AUTH_VERIFY: '/verify',
-  AUTH_UPDATE_PASSWORD: '/update-password',
 } as const;
 
 export interface NavItemConfig {

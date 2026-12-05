@@ -487,29 +487,8 @@ export const LogSessionPage: React.FC = () => {
         >
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="space-y-1 flex-1">
-            <span className="font-semibold block">
-              {errorMessage.includes('Database tables') || errorMessage.includes('schema cache')
-                ? 'Database Setup Required'
-                : 'Failed to Save Session'}
-            </span>
+            <span className="font-semibold block">Failed to Save Session</span>
             <span className="text-rose-400/90">{errorMessage}</span>
-            {(errorMessage.includes('full_schema.sql') || errorMessage.includes('schema cache')) && (
-              <div className="pt-2 text-xs text-rose-300 flex items-center gap-1.5 flex-wrap">
-                <span>Please open your</span>
-                <a
-                  href="https://supabase.com/dashboard/project/wpoalhgnhtttvdhvtvme/sql/new"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline font-semibold hover:text-white inline-flex items-center gap-1"
-                >
-                  Supabase SQL Editor <ArrowRight className="w-3 h-3 inline" />
-                </a>
-                <span>and run</span>
-                <code className="bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-500/30 text-rose-200 font-mono">
-                  supabase/full_schema.sql
-                </code>
-              </div>
-            )}
           </div>
         </div>
       )}

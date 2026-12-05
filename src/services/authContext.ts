@@ -1,44 +1,20 @@
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { LOCAL_USER_ID } from '@/data/repositories';
 
 /**
- * Resolves the authenticated user context for database operations.
- *
- * Security Principle:
- * Never allow unauthenticated / anonymous clients to execute persistent academic writes.
- * Database RLS enforces auth.uid() = user_id.
+ * Local-first single-user device identity.
+ * Always resolves to LOCAL_USER_ID without any network or auth server dependency.
  */
-export async function getAuthenticatedUserId(explicitUserId?: string): Promise<string | null> {
-  if (explicitUserId) {
-    return explicitUserId;
-  }
-
-  if (!isSupabaseConfigured()) {
-    return null;
-  }
-
-  try {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) {
-      return null;
-    }
-    return user.id;
-  } catch {
-    return null;
-  }
+export async function getAuthenticatedUserId(
+  explicitUserId?: string
+): Promise<string | null> {
+  return explicitUserId ?? LOCAL_USER_ID;
 }
 
-/**
- * Helper to guard write operations against unauthenticated executions.
- */
 export async function requireAuthenticatedUserId(
   explicitUserId?: string
 ): Promise<{ userId: string | null; error: string | null }> {
-  const userId = await getAuthenticatedUserId(explicitUserId);
-  if (!userId) {
-    return {
-      userId: null,
-      error: 'Authentication required. Please sign in to perform this academic operation.',
-    };
-  }
-  return { userId, error: null };
+  return {
+    userId: explicitUserId ?? LOCAL_USER_ID,
+    error: null,
+  };
 }

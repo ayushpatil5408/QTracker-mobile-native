@@ -13,7 +13,7 @@ export const Sidebar: React.FC = () => {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate(ROUTES.AUTH_LOGIN, { replace: true });
+    navigate(ROUTES.DASHBOARD, { replace: true });
   };
   return (
     <aside

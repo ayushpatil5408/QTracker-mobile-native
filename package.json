@@ -32,7 +32,6 @@
     "@capacitor/share": "^6.0.4",
     "@capacitor/splash-screen": "^6.0.4",
     "@capacitor/status-bar": "^6.0.3",
-    "@supabase/supabase-js": "^2.117.2",
     "clsx": "^2.1.1",
     "jeep-sqlite": "^2.8.0",
     "lucide-react": "^0.460.0",

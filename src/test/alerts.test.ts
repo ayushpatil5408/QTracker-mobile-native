@@ -15,7 +15,7 @@
  * - Mocked user isolation (RLS / user ownership)
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   evaluateAccuracyDecline,
   evaluateStudyTimeDecline,
@@ -30,30 +30,15 @@ import {
   parseNotificationBody,
   createNotification,
   listNotifications,
-  isAlertFingerprintUniqueViolation,
-  ALERT_FINGERPRINT_UNIQUE_INDEX,
+  updateNotificationPreferences,
 } from '@/services/notifications';
-import { supabase } from '@/lib/supabase';
+import { SqlJsMemoryAdapter } from '@/db/sqlJsAdapter';
+import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
+import { clearRepositoryCache } from '@/data/repositories';
 import type {
   StudySessionWithRelations,
   AccuracyDeclineEvidence,
-  Notification,
 } from '@/types';
-
-// Mock Supabase client
-vi.mock('@/lib/supabase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/supabase')>();
-  return {
-    ...actual,
-    isSupabaseConfigured: vi.fn(() => true),
-    supabase: {
-      auth: {
-        getUser: vi.fn(),
-      },
-      from: vi.fn(),
-    },
-  };
-});
 
 // Helper to create mock study sessions
 function createMockSession(
@@ -88,21 +73,16 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
   const refDate = new Date(2026, 9, 7); // 2026-10-07
   const TEST_USER_ID = 'user-test-uuid';
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
-    vi.mocked(supabase.auth.getUser).mockResolvedValue({
-      data: {
-        user: {
-          id: TEST_USER_ID,
-          email: 'student@qtracker.app',
-          app_metadata: {},
-          user_metadata: {},
-          aud: 'authenticated',
-          created_at: '2026-10-01T00:00:00Z',
-        },
-      },
-      error: null,
-    });
+    clearRepositoryCache();
+    const adapter = await SqlJsMemoryAdapter.create();
+    await setDatabaseForTesting(adapter);
+  });
+
+  afterEach(async () => {
+    await resetDatabaseForTesting();
+    clearRepositoryCache();
   });
 
   // =========================================================================
@@ -613,100 +593,7 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
   // 6. DEDUPLICATION & IDEMPOTENCY
   // =========================================================================
   describe('Deduplication & Idempotency', () => {
-    it('calling processAndPersistAlerts multiple times creates at most 1 notification', async () => {
-      // Mock existing notifications state in memory
-      const storedNotifications: Notification[] = [];
-
-      const mockFrom = vi.fn().mockImplementation((table: string) => {
-        if (table === 'notifications') {
-          return {
-            select: vi.fn().mockImplementation((_cols: string) => ({
-              eq: vi.fn().mockImplementation((_col: string, _val: string) => ({
-                order: vi.fn().mockResolvedValue({
-                  data: storedNotifications.map((n) => ({
-                    id: n.id,
-                    user_id: n.userId,
-                    type: n.type,
-                    title: n.title,
-                    body: n.body,
-                    severity: n.severity,
-                    related_date: n.relatedDate,
-                    read_at: n.readAt,
-                    created_at: n.createdAt,
-                  })),
-                  error: null,
-                }),
-              })),
-            })),
-            insert: vi.fn().mockImplementation((payload: {
-              user_id: string;
-              type: string;
-              title: string;
-              body: string;
-              severity?: 'info' | 'warning' | 'alert';
-              related_date?: string | null;
-            }) => {
-              const newNotif: Notification = {
-                id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                userId: payload.user_id,
-                type: payload.type as import('@/types').NotificationType,
-                title: payload.title,
-                body: payload.body,
-                severity: payload.severity ?? 'info',
-                relatedDate: payload.related_date ?? null,
-                readAt: null,
-                createdAt: new Date().toISOString(),
-              };
-              storedNotifications.push(newNotif);
-              return {
-                select: vi.fn().mockReturnValue({
-                  single: vi.fn().mockResolvedValue({
-                    data: {
-                      id: newNotif.id,
-                      user_id: newNotif.userId,
-                      type: newNotif.type,
-                      title: newNotif.title,
-                      body: newNotif.body,
-                      severity: newNotif.severity,
-                      related_date: newNotif.relatedDate,
-                      read_at: null,
-                      created_at: newNotif.createdAt,
-                    },
-                    error: null,
-                  }),
-                }),
-              };
-            }),
-          };
-        }
-
-        if (table === 'notification_preferences') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({
-                  data: {
-                    user_id: TEST_USER_ID,
-                    accuracy_alerts: true,
-                    time_alerts: true,
-                    volume_alerts: true,
-                    consistency_alerts: true,
-                    push_enabled: false,
-                    email_enabled: false,
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }
-
-        return {};
-      });
-
-      vi.mocked(supabase.from).mockImplementation(mockFrom as unknown as typeof supabase.from);
-
-      // Sessions that trigger consistency decline
+    it('calling processAndPersistAlerts multiple times creates at most 1 notification per fingerprint', async () => {
       const sessions: StudySessionWithRelations[] = [
         createMockSession({ studyDate: '2026-09-24' }),
         createMockSession({ studyDate: '2026-09-25' }),
@@ -717,94 +604,69 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
         createMockSession({ studyDate: '2026-10-02' }),
       ];
 
-      // Run 1: Should persist 1 alert
       const run1 = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
       expect(run1.data?.length).toBeGreaterThan(0);
-      expect(storedNotifications.length).toBeGreaterThan(0);
-      const countAfterRun1 = storedNotifications.length;
+      const after1 = await listNotifications();
+      const count1 = after1.data?.length ?? 0;
+      expect(count1).toBeGreaterThan(0);
 
-      // Run 2: Re-evaluation against same sessions should persist 0 new alerts
       const run2 = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
       expect(run2.data).toEqual([]);
-      expect(storedNotifications.length).toBe(countAfterRun1);
+      const after2 = await listNotifications();
+      expect(after2.data?.length).toBe(count1);
+    });
 
-      // Run 3: Another re-evaluation should still produce 0 new alerts
-      const run3 = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
-      expect(run3.data).toEqual([]);
-      expect(storedNotifications.length).toBe(countAfterRun1);
+    it('deduplicates direct createNotification calls with identical alertFingerprint', async () => {
+      const first = await createNotification({
+        type: 'accuracy_decline',
+        title: 'Accuracy Drop',
+        body: 'Dropped 10 pp',
+        severity: 'info',
+        alertFingerprint: 'fp-unique-1',
+      });
+      expect(first.data).not.toBeNull();
+
+      const dup = await createNotification({
+        type: 'accuracy_decline',
+        title: 'Accuracy Drop',
+        body: 'Dropped 10 pp',
+        severity: 'info',
+        alertFingerprint: 'fp-unique-1',
+      });
+      expect(dup.data).toBeNull();
+      expect(dup.error).toBeNull();
+
+      const diff = await createNotification({
+        type: 'accuracy_decline',
+        title: 'Accuracy Drop',
+        body: 'Dropped 12 pp',
+        severity: 'info',
+        alertFingerprint: 'fp-unique-2',
+      });
+      expect(diff.data).not.toBeNull();
     });
   });
 
-  // =========================================================================
-  // 7. NOTIFICATION PREFERENCES
-  // =========================================================================
   describe('Notification Preferences Respect', () => {
     it('does not persist alerts disabled by user preferences', async () => {
-      // Mock preferences with consistency_alerts = false
-      const mockFrom = vi.fn().mockImplementation((table: string) => {
-        if (table === 'notifications') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                order: vi.fn().mockResolvedValue({ data: [], error: null }),
-              }),
-            }),
-            insert: vi.fn().mockReturnValue({
-              select: vi.fn().mockReturnValue({
-                single: vi.fn().mockResolvedValue({ data: {}, error: null }),
-              }),
-            }),
-          };
-        }
+      await updateNotificationPreferences({ consistencyAlerts: false });
 
-        if (table === 'notification_preferences') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({
-                  data: {
-                    user_id: TEST_USER_ID,
-                    accuracy_alerts: true,
-                    time_alerts: true,
-                    volume_alerts: true,
-                    consistency_alerts: false, // DISABLED
-                    push_enabled: false,
-                    email_enabled: false,
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }
-        return {};
-      });
-
-      vi.mocked(supabase.from).mockImplementation(mockFrom as unknown as typeof supabase.from);
-
-      // Sessions that only trigger consistency decline
-      // Baseline: 5 days, 500 mins, 0 questions
-      // Current: 2 days, 500 mins, 0 questions -> Time is equal (500m vs 500m), Volume is 0 vs 0 (no alert)
-      // Consistency: 5 days vs 2 days (delta = -3 days) -> Triggers consistency_decline
       const sessions: StudySessionWithRelations[] = [
-        createMockSession({ studyDate: '2026-09-24', durationMinutes: 100, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-09-25', durationMinutes: 100, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-09-26', durationMinutes: 100, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-09-27', durationMinutes: 100, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-09-28', durationMinutes: 100, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-10-01', durationMinutes: 250, correctQuestions: 0, wrongQuestions: 0 }),
-        createMockSession({ studyDate: '2026-10-02', durationMinutes: 250, correctQuestions: 0, wrongQuestions: 0 }),
+        createMockSession({ studyDate: '2026-09-24' }),
+        createMockSession({ studyDate: '2026-09-25' }),
+        createMockSession({ studyDate: '2026-09-26' }),
+        createMockSession({ studyDate: '2026-09-27' }),
+        createMockSession({ studyDate: '2026-09-28' }),
+        createMockSession({ studyDate: '2026-10-01' }),
+        createMockSession({ studyDate: '2026-10-02' }),
       ];
 
       const res = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
-      // Because consistency_alerts is false in preferences, candidate is filtered out
-      expect(res.data).toEqual([]);
+      const hasConsistency = res.data?.some((a) => a.type === 'consistency_decline');
+      expect(hasConsistency).toBe(false);
     });
   });
 
-  // =========================================================================
-  // 8. EVIDENCE SERIALIZATION & PARSING
-  // =========================================================================
   describe('Evidence Serialization & Neutral Copy', () => {
     it('serializes and parses evidence without data corruption', () => {
       const evidence: AccuracyDeclineEvidence = {
@@ -849,7 +711,6 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
       const alert = evaluateAccuracyDecline([s1, s2, s3, s4, s5, s6]);
       expect(alert).not.toBeNull();
 
-      // Prohibited terminology checks
       const badTerms = ['fail', 'improve', 'bad', 'poor', 'warning', 'urgent', 'danger', 'study more', 'need to'];
       for (const term of badTerms) {
         expect(alert!.title.toLowerCase()).not.toContain(term);
@@ -858,31 +719,7 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
     });
   });
 
-  // =========================================================================
-  // 9. NON-BLOCKING RESILIENCE
-  // =========================================================================
   describe('Non-Blocking Resilience', () => {
-    it('processAndPersistAlerts handles persistence errors gracefully without throwing', async () => {
-      // Mock supabase throwing an unexpected error during persistence
-      vi.mocked(supabase.from).mockImplementation(() => {
-        throw new Error('Supabase network connection timeout');
-      });
-
-      const sessions = [
-        createMockSession({ studyDate: '2026-09-24' }),
-        createMockSession({ studyDate: '2026-09-25' }),
-        createMockSession({ studyDate: '2026-09-26' }),
-        createMockSession({ studyDate: '2026-09-27' }),
-        createMockSession({ studyDate: '2026-09-28' }),
-        createMockSession({ studyDate: '2026-10-01' }),
-        createMockSession({ studyDate: '2026-10-02' }),
-      ];
-
-      // Must not throw an unhandled rejection
-      const res = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
-      expect(res.data).toEqual([]);
-    });
-
     it('catches and reports unhandled exceptions safely without crashing the caller', async () => {
       const notifsModule = await import('@/services/notifications');
       const formatSpy = vi
@@ -909,522 +746,6 @@ describe('QTracker Phase 5 — Intelligent Alert Engine', () => {
     });
   });
 
-  // =========================================================================
-  // 10. USER ISOLATION & SECURITY (MOCKED VERIFICATION)
-  // =========================================================================
-  describe('User Isolation & Security', () => {
-    it('strictly isolates notifications to the authenticated user ID', async () => {
-      const mockSelect = vi.fn().mockReturnValue({
-        eq: vi.fn().mockImplementation((col: string, val: string) => {
-          expect(col).toBe('user_id');
-          expect(val).toBe(TEST_USER_ID);
-          return {
-            order: vi.fn().mockResolvedValue({ data: [], error: null }),
-          };
-        }),
-      });
-
-      vi.mocked(supabase.from).mockReturnValue({
-        select: mockSelect,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      await listNotifications({ userId: TEST_USER_ID });
-      expect(mockSelect).toHaveBeenCalled();
-    });
-  });
-
-  // =========================================================================
-  // 11. PHASE 5.1 — ALERT DEDUPLICATION & INTEGRITY HARDENING
-  // =========================================================================
-  describe('Phase 5.1 — Deduplication Identity & Concurrency Hardening', () => {
-    it('persists a new legitimate observation on the same date if the fingerprint is different', async () => {
-      // Existing notification on 2026-10-07 for accuracy decline with fingerprint A
-      const existingNotification: Notification = {
-        id: 'notif-existing-1',
-        userId: TEST_USER_ID,
-        type: 'accuracy_decline',
-        title: 'Accuracy decreased',
-        body: 'Accuracy decreased across sessions.',
-        severity: 'info',
-        relatedDate: '2026-10-07',
-        alertFingerprint: 'accuracy_decline:s1-s2-s3:s4-s5-s6',
-        readAt: null,
-        createdAt: '2026-10-07T08:00:00Z',
-      };
-
-      const storedNotifications: Notification[] = [existingNotification];
-
-      const mockFrom = vi.fn().mockImplementation((table: string) => {
-        if (table === 'notifications') {
-          return {
-            select: vi.fn().mockImplementation((_cols: string) => ({
-              eq: vi.fn().mockImplementation((_col: string, _val: string) => ({
-                order: vi.fn().mockResolvedValue({
-                  data: storedNotifications.map((n) => ({
-                    id: n.id,
-                    user_id: n.userId,
-                    type: n.type,
-                    title: n.title,
-                    body: n.body,
-                    severity: n.severity,
-                    related_date: n.relatedDate,
-                    alert_fingerprint: n.alertFingerprint,
-                    read_at: n.readAt,
-                    created_at: n.createdAt,
-                  })),
-                  error: null,
-                }),
-              })),
-            })),
-            insert: vi.fn().mockImplementation((payload: {
-              user_id: string;
-              type: string;
-              title: string;
-              body: string;
-              severity?: 'info' | 'warning' | 'alert';
-              related_date?: string | null;
-              alert_fingerprint?: string | null;
-            }) => {
-              const newNotif: Notification = {
-                id: `notif-${Date.now()}`,
-                userId: payload.user_id,
-                type: payload.type as import('@/types').NotificationType,
-                title: payload.title,
-                body: payload.body,
-                severity: payload.severity ?? 'info',
-                relatedDate: payload.related_date ?? null,
-                alertFingerprint: payload.alert_fingerprint ?? null,
-                readAt: null,
-                createdAt: new Date().toISOString(),
-              };
-              storedNotifications.push(newNotif);
-              return {
-                select: vi.fn().mockReturnValue({
-                  single: vi.fn().mockResolvedValue({
-                    data: {
-                      id: newNotif.id,
-                      user_id: newNotif.userId,
-                      type: newNotif.type,
-                      title: newNotif.title,
-                      body: newNotif.body,
-                      severity: newNotif.severity,
-                      related_date: newNotif.relatedDate,
-                      alert_fingerprint: newNotif.alertFingerprint,
-                      read_at: null,
-                      created_at: newNotif.createdAt,
-                    },
-                    error: null,
-                  }),
-                }),
-              };
-            }),
-          };
-        }
-
-        if (table === 'notification_preferences') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({
-                  data: {
-                    user_id: TEST_USER_ID,
-                    accuracy_alerts: true,
-                    time_alerts: true,
-                    volume_alerts: true,
-                    consistency_alerts: true,
-                    push_enabled: false,
-                    email_enabled: false,
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }
-
-        return {};
-      });
-
-      vi.mocked(supabase.from).mockImplementation(mockFrom as unknown as typeof supabase.from);
-
-      // New window with a NEW session (s7) logged on same date 2026-10-07
-      // Previous baseline: [s2, s3, s4] (100% accuracy)
-      // Current window: [s5, s6, s7] (60% accuracy) -> 40 pp decline!
-      // New fingerprint: accuracy_decline:s2-s3-s4:s5-s6-s7
-      // Same related_date ('2026-10-07') as existingNotification
-      const sessionsWithS7: StudySessionWithRelations[] = [
-        createMockSession({ id: 's2', studyDate: '2026-10-02', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's3', studyDate: '2026-10-03', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's4', studyDate: '2026-10-04', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's5', studyDate: '2026-10-05', correctQuestions: 8, wrongQuestions: 6 }),
-        createMockSession({ id: 's6', studyDate: '2026-10-06', correctQuestions: 8, wrongQuestions: 6 }),
-        createMockSession({ id: 's7', studyDate: '2026-10-07', correctQuestions: 8, wrongQuestions: 6 }),
-      ];
-
-      const res = await processAndPersistAlerts(sessionsWithS7, refDate, TEST_USER_ID);
-
-      // Must NOT be suppressed by same (type, related_date)!
-      expect(res.data?.length).toBe(1);
-      expect(res.data?.[0]?.evidence.fingerprint).toBe('accuracy_decline:s2-s3-s4:s5-s6-s7');
-      expect(storedNotifications.length).toBe(2);
-    });
-
-    it('permits the same alert fingerprint for User A and User B (user-scoped uniqueness)', async () => {
-      const userA = 'user-uuid-aaaa-1111';
-      const userB = 'user-uuid-bbbb-2222';
-      const fingerprint = 'study_time_decline:2026-09-24_2026-09-30:2026-10-01_2026-10-07';
-
-      const insertedRows: Array<{ user_id: string; alert_fingerprint: string | null }> = [];
-
-      const mockFrom = vi.fn().mockImplementation((table: string) => {
-        if (table === 'notifications') {
-          return {
-            insert: vi.fn().mockImplementation((payload: { user_id: string; alert_fingerprint?: string | null }) => {
-              // Enforce user-scoped uniqueness: (user_id, alert_fingerprint)
-              const conflict = insertedRows.some(
-                (r) => r.user_id === payload.user_id && r.alert_fingerprint === payload.alert_fingerprint
-              );
-              if (conflict) {
-                return {
-                  select: vi.fn().mockReturnValue({
-                    single: vi.fn().mockResolvedValue({
-                      data: null,
-                      error: { code: '23505', message: 'duplicate key value violates unique constraint' },
-                    }),
-                  }),
-                };
-              }
-              insertedRows.push({ user_id: payload.user_id, alert_fingerprint: payload.alert_fingerprint ?? null });
-              return {
-                select: vi.fn().mockReturnValue({
-                  single: vi.fn().mockResolvedValue({
-                    data: {
-                      id: `notif-${insertedRows.length}`,
-                      user_id: payload.user_id,
-                      type: 'study_time_decline',
-                      title: 'Study time decreased',
-                      body: 'Study time was lower.',
-                      severity: 'info',
-                      related_date: '2026-10-07',
-                      alert_fingerprint: payload.alert_fingerprint ?? null,
-                      read_at: null,
-                      created_at: new Date().toISOString(),
-                    },
-                    error: null,
-                  }),
-                }),
-              };
-            }),
-          };
-        }
-        return {};
-      });
-
-      vi.mocked(supabase.from).mockImplementation(mockFrom as unknown as typeof supabase.from);
-
-      // User A creates alert with fingerprint
-      const resA = await createNotification(
-        {
-          type: 'study_time_decline',
-          title: 'Study time decreased',
-          body: 'Study time was lower.',
-          severity: 'info',
-          relatedDate: '2026-10-07',
-          alertFingerprint: fingerprint,
-        },
-        userA
-      );
-      expect(resA.error).toBeNull();
-      expect(resA.data?.userId).toBe(userA);
-
-      // User B creates alert with SAME fingerprint
-      const resB = await createNotification(
-        {
-          type: 'study_time_decline',
-          title: 'Study time decreased',
-          body: 'Study time was lower.',
-          severity: 'info',
-          relatedDate: '2026-10-07',
-          alertFingerprint: fingerprint,
-        },
-        userB
-      );
-      expect(resB.error).toBeNull();
-      expect(resB.data?.userId).toBe(userB);
-
-      expect(insertedRows.length).toBe(2);
-    });
-
-    it('treats duplicate unique constraint violation (code 23505) as an expected idempotent outcome', async () => {
-      // Simulate concurrent insert race where Postgres returns 23505 unique_violation
-      vi.mocked(supabase.from).mockReturnValue({
-        insert: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: {
-                code: '23505',
-                message: 'duplicate key value violates unique constraint "idx_notifications_user_fingerprint"',
-              },
-            }),
-          }),
-        }),
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const res = await createNotification(
-        {
-          type: 'accuracy_decline',
-          title: 'Accuracy decreased',
-          body: 'Accuracy decreased by 9 pp.',
-          severity: 'info',
-          relatedDate: '2026-10-07',
-          alertFingerprint: 'accuracy_decline:s1-s2-s3:s4-s5-s6',
-        },
-        TEST_USER_ID
-      );
-
-      // Must return error: null and data: null (idempotent ignore)
-      expect(res.error).toBeNull();
-      expect(res.data).toBeNull();
-    });
-
-    it('ensures duplicate concurrent attempt does not fail processAndPersistAlerts or throw errors', async () => {
-      // Mock notifications returning empty (race: check returns 0 notifications)
-      // but insert returns 23505 because a concurrent worker already inserted the row
-      const mockFrom = vi.fn().mockImplementation((table: string) => {
-        if (table === 'notifications') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                order: vi.fn().mockResolvedValue({ data: [], error: null }),
-              }),
-            }),
-            insert: vi.fn().mockReturnValue({
-              select: vi.fn().mockReturnValue({
-                single: vi.fn().mockResolvedValue({
-                  data: null,
-                  error: {
-                    code: '23505',
-                    message: 'duplicate key value violates unique constraint "idx_notifications_user_fingerprint"',
-                    details: 'Key (user_id, alert_fingerprint)=(test, accuracy_decline) already exists.',
-                  },
-                }),
-              }),
-            }),
-          };
-        }
-        if (table === 'notification_preferences') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({
-                  data: {
-                    user_id: TEST_USER_ID,
-                    accuracy_alerts: true,
-                    time_alerts: true,
-                    volume_alerts: true,
-                    consistency_alerts: true,
-                    push_enabled: false,
-                    email_enabled: false,
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }
-        return {};
-      });
-
-      vi.mocked(supabase.from).mockImplementation(mockFrom as unknown as typeof supabase.from);
-
-      const sessions: StudySessionWithRelations[] = [
-        createMockSession({ id: 's1', studyDate: '2026-10-01', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's2', studyDate: '2026-10-02', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's3', studyDate: '2026-10-03', correctQuestions: 15, wrongQuestions: 0 }),
-        createMockSession({ id: 's4', studyDate: '2026-10-04', correctQuestions: 8, wrongQuestions: 6 }),
-        createMockSession({ id: 's5', studyDate: '2026-10-05', correctQuestions: 8, wrongQuestions: 6 }),
-        createMockSession({ id: 's6', studyDate: '2026-10-06', correctQuestions: 8, wrongQuestions: 6 }),
-      ];
-
-      const res = await processAndPersistAlerts(sessions, refDate, TEST_USER_ID);
-
-      // Successfully handled: no error returned, data is empty (no duplicate persisted)
-      expect(res.error).toBeNull();
-      expect(res.data).toEqual([]);
-    });
-  });
-
-  // =========================================================================
-  // 12. PHASE 5.1.1 — PRECISE 23505 DUPLICATE HANDLING & UNRELATED ERROR PROPAGATION
-  // =========================================================================
-  describe('Phase 5.1.1 — Precise 23505 Duplicate Handling', () => {
-    it('Case A: treats exact alert fingerprint unique constraint violation as an idempotent success', async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        insert: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: {
-                code: '23505',
-                message: 'duplicate key value violates unique constraint "idx_notifications_user_fingerprint"',
-                details: 'Key (user_id, alert_fingerprint)=(usr-1, accuracy_decline:b1:c1) already exists.',
-              },
-            }),
-          }),
-        }),
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const res = await createNotification(
-        {
-          type: 'accuracy_decline',
-          title: 'Accuracy Shift Detected',
-          body: 'Accuracy dropped by 10 percentage points.',
-          severity: 'info',
-          relatedDate: '2026-10-07',
-          alertFingerprint: 'accuracy_decline:b1:c1',
-        },
-        TEST_USER_ID
-      );
-
-      // Must be treated as an expected idempotent no-op (no error, null data)
-      expect(res.error).toBeNull();
-      expect(res.data).toBeNull();
-    });
-
-    it('Case B: propagates unrelated 23505 unique constraint violation instead of swallowing it', async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        insert: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: {
-                code: '23505',
-                message: 'duplicate key value violates unique constraint "notifications_pkey"',
-                details: 'Key (id)=(notif-001) already exists.',
-              },
-            }),
-          }),
-        }),
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const res = await createNotification(
-        {
-          type: 'accuracy_decline',
-          title: 'Accuracy Shift Detected',
-          body: 'Accuracy dropped by 10 percentage points.',
-          severity: 'info',
-          relatedDate: '2026-10-07',
-          alertFingerprint: 'accuracy_decline:b1:c1',
-        },
-        TEST_USER_ID
-      );
-
-      // Must propagate the real error, NOT treat it as an idempotent duplicate
-      expect(res.error).not.toBeNull();
-      expect(res.error).toBe('A record with this information already exists.');
-      expect(res.data).toBeNull();
-    });
-
-    it('propagates unrelated 23505 unique violation when input has no alertFingerprint', async () => {
-      vi.mocked(supabase.from).mockReturnValue({
-        insert: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: {
-                code: '23505',
-                message: 'duplicate key value violates unique constraint "notifications_pkey"',
-                details: 'Key (id)=(notif-002) already exists.',
-              },
-            }),
-          }),
-        }),
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const res = await createNotification(
-        {
-          type: 'system',
-          title: 'System Notice',
-          body: 'Welcome to QTracker.',
-        },
-        TEST_USER_ID
-      );
-
-      expect(res.error).not.toBeNull();
-      expect(res.error).toBe('A record with this information already exists.');
-      expect(res.data).toBeNull();
-    });
-
-    it('unit tests isAlertFingerprintUniqueViolation precision across error shapes', () => {
-      // Alert fingerprint index in message
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          message: `duplicate key value violates unique constraint "${ALERT_FINGERPRINT_UNIQUE_INDEX}"`,
-        })
-      ).toBe(true);
-
-      // Alert fingerprint index in details
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          message: 'duplicate key value violates unique constraint',
-          details: `constraint ${ALERT_FINGERPRINT_UNIQUE_INDEX}`,
-        })
-      ).toBe(true);
-
-      // Alert fingerprint column in details
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          message: 'duplicate key',
-          details: 'Key (user_id, alert_fingerprint)=(u1, f1) already exists.',
-        })
-      ).toBe(true);
-
-      // Explicit constraint property
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          constraint: ALERT_FINGERPRINT_UNIQUE_INDEX,
-        })
-      ).toBe(true);
-
-      // Unrelated constraint (e.g. notifications_pkey)
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          message: 'duplicate key value violates unique constraint "notifications_pkey"',
-          details: 'Key (id)=(123) already exists.',
-        })
-      ).toBe(false);
-
-      // Unrelated constraint without fingerprint mention
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23505',
-          message: 'duplicate key value violates unique constraint "idx_other_unique"',
-        })
-      ).toBe(false);
-
-      // Unrelated error code (e.g., foreign key 23503)
-      expect(
-        isAlertFingerprintUniqueViolation({
-          code: '23503',
-          message: 'violates foreign key constraint',
-          details: 'idx_notifications_user_fingerprint',
-        })
-      ).toBe(false);
-
-      // Non-error or non-objects
-      expect(isAlertFingerprintUniqueViolation(null)).toBe(false);
-      expect(isAlertFingerprintUniqueViolation(undefined)).toBe(false);
-      expect(isAlertFingerprintUniqueViolation('error string')).toBe(false);
-    });
-  });
-
-  // =========================================================================
   // 12. PHASE 5.1 — TIME-ONLY SESSION SEMANTICS IN ACCURACY WINDOWS
   // =========================================================================
   describe('Phase 5.1 — Time-Only Session Semantics in Accuracy Windows', () => {

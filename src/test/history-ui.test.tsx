@@ -219,7 +219,7 @@ describe('Phase 6: History UI & User Interaction', () => {
   it('prompts user confirmation and deletes session on confirm, updating ledger and KPIs', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.mocked(deleteStudySession).mockResolvedValue({ data: true, error: null });
+    vi.mocked(deleteStudySession).mockResolvedValue({ data: null, error: null });
 
     render(
       <MemoryRouter>
@@ -310,7 +310,7 @@ describe('Phase 6: History UI & User Interaction', () => {
   it('closes session detail drawer when session is deleted from within the drawer', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.mocked(deleteStudySession).mockResolvedValue({ data: true, error: null });
+    vi.mocked(deleteStudySession).mockResolvedValue({ data: null, error: null });
 
     render(
       <MemoryRouter>

@@ -8,7 +8,7 @@ import * as studySessionsService from '@/services/studySessions';
 import * as subjectsService from '@/services/subjects';
 import * as examsService from '@/services/exams';
 import * as authContextModule from '@/context/AuthContext';
-import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
+import type { LocalAuthUser } from '@/context/authContextDef';
 import type { Subject, Exam, StudySession, User } from '@/types';
 
 describe('Phase 7.1: Draft Lifecycle & UI Integration', () => {
@@ -54,19 +54,11 @@ describe('Phase 7.1: Draft Lifecycle & UI Integration', () => {
 
     // Mock AuthContext
     vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
-      user: { id: TEST_USER_ID, email: 'aspirant@qtracker.app' } as unknown as SupabaseUser,
+      ...authContextModule.defaultAuthContextValue,
+      user: { id: TEST_USER_ID, email: null } as LocalAuthUser,
       profile: { id: TEST_USER_ID, displayName: 'Test Aspirant' } as unknown as User,
-      session: {} as unknown as Session,
       isLoading: false,
       isAuthenticated: true,
-      signIn: vi.fn(),
-      signUp: vi.fn(),
-      signInWithGoogle: vi.fn(),
-      signOut: vi.fn(),
-      resetPassword: vi.fn(),
-      updatePassword: vi.fn(),
-      resendVerification: vi.fn(),
-      refreshProfile: vi.fn(),
     });
 
 

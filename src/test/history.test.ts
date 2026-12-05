@@ -8,7 +8,7 @@
  * - User isolation and historical integrity
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { StudySessionWithRelations } from '@/types';
 import {
   filterHistorySessions,
@@ -16,26 +16,19 @@ import {
   computeHistorySummary,
   type HistoryFilters,
 } from '@/features/history';
-import { updateStudySession, deleteStudySession } from '@/services/studySessions';
-import { supabase } from '@/lib/supabase';
+import {
+  createStudySession,
+  updateStudySession,
+  deleteStudySession,
+  listStudySessions,
+} from '@/services/studySessions';
+import { createSubject } from '@/services/subjects';
+import { createExam } from '@/services/exams';
+import { SqlJsMemoryAdapter } from '@/db/sqlJsAdapter';
+import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
+import { clearRepositoryCache } from '@/data/repositories';
 
-// Mock Supabase client
-vi.mock('@/lib/supabase', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/supabase')>();
-  return {
-    ...actual,
-    supabase: {
-      from: vi.fn(),
-      auth: {
-        getUser: vi.fn(),
-      },
-    },
-    isSupabaseConfigured: () => true,
-  };
-});
-
-const TEST_USER_ID = 'usr-history-audit-001';
-const OTHER_USER_ID = 'usr-other-002';
+const TEST_USER_ID = 'local-user';
 
 function createMockSession(
   overrides: Partial<StudySessionWithRelations> = {}
@@ -63,14 +56,15 @@ function createMockSession(
 describe('Phase 6: Performance History + Advanced Filtering & Drill-Down', () => {
   const referenceDate = new Date(2026, 9, 7); // 2026-10-07 local
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(supabase.auth.getUser).mockResolvedValue({
-      data: {
-        user: { id: TEST_USER_ID, email: 'student@example.com' } as unknown as import('@supabase/supabase-js').User,
-      },
-      error: null,
-    });
+  beforeEach(async () => {
+    clearRepositoryCache();
+    const adapter = await SqlJsMemoryAdapter.create();
+    await setDatabaseForTesting(adapter);
+  });
+
+  afterEach(async () => {
+    await resetDatabaseForTesting();
+    clearRepositoryCache();
   });
 
   // =========================================================================
@@ -320,213 +314,107 @@ describe('Phase 6: Performance History + Advanced Filtering & Drill-Down', () =>
   // =========================================================================
   describe('4. Session Editing & Database Constraints', () => {
     it('successfully updates an existing session and returns updated relation model', async () => {
-      const updatedRow = {
-        id: 'sess-edit-1',
-        user_id: TEST_USER_ID,
-        subject_id: 'sub-math',
-        exam_id: 'exam-jee',
-        study_date: '2026-10-06',
-        duration_minutes: 90,
-        target_questions: 45,
-        correct_questions: 35,
-        wrong_questions: 5,
-        skipped_questions: 5,
+      const subPhysics = await createSubject({ name: 'Physics' });
+      const subMath = await createSubject({ name: 'Mathematics' });
+      const exam = await createExam({ name: 'JEE Advanced' });
+
+      const created = await createStudySession({
+        subjectId: subPhysics.data!.id,
+        examId: exam.data!.id,
+        studyDate: '2026-10-05',
+        durationMinutes: 60,
+      });
+
+      const result = await updateStudySession(created.data!.id, {
+        studyDate: '2026-10-06',
+        subjectId: subMath.data!.id,
+        durationMinutes: 90,
+        targetQuestions: 45,
+        correctQuestions: 35,
+        wrongQuestions: 5,
+        skippedQuestions: 5,
         notes: 'Updated notes after review',
-        created_at: '2026-10-06T00:00:00Z',
-        updated_at: '2026-10-07T00:00:00Z',
-        subjects: { id: 'sub-math', name: 'Mathematics', status: 'active' },
-        exams: { id: 'exam-jee', name: 'JEE Advanced', status: 'active', target_date: null },
-      };
-
-      const mockSingle = vi.fn().mockResolvedValue({ data: updatedRow, error: null });
-      const mockSelect = vi.fn().mockReturnValue({ single: mockSingle });
-      const mockEq2 = vi.fn().mockReturnValue({ select: mockSelect });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockUpdate = vi.fn().mockReturnValue({ eq: mockEq1 });
-
-      vi.mocked(supabase.from).mockReturnValue({
-        update: mockUpdate,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const result = await updateStudySession(
-        'sess-edit-1',
-        {
-          studyDate: '2026-10-06',
-          subjectId: 'sub-math',
-          durationMinutes: 90,
-          targetQuestions: 45,
-          correctQuestions: 35,
-          wrongQuestions: 5,
-          skippedQuestions: 5,
-          notes: 'Updated notes after review',
-        },
-        TEST_USER_ID
-      );
+      });
 
       expect(result.error).toBeNull();
-      expect(result.data?.id).toBe('sess-edit-1');
+      expect(result.data?.id).toBe(created.data!.id);
       expect(result.data?.durationMinutes).toBe(90);
       expect(result.data?.subject?.name).toBe('Mathematics');
-      expect(mockEq1).toHaveBeenCalledWith('id', 'sess-edit-1');
-      expect(mockEq2).toHaveBeenCalledWith('user_id', TEST_USER_ID);
     });
 
     it('supports transitioning session from an exam stream to "No Exam" (examId = null)', async () => {
-      const updatedRow = {
-        id: 'sess-edit-2',
-        user_id: TEST_USER_ID,
-        subject_id: 'sub-physics',
-        exam_id: null, // Successfully cleared
-        study_date: '2026-10-07',
-        duration_minutes: 60,
-        target_questions: null,
-        correct_questions: null,
-        wrong_questions: null,
-        skipped_questions: null,
-        notes: null,
-        created_at: '2026-10-07T00:00:00Z',
-        updated_at: '2026-10-07T00:00:00Z',
-        subjects: { id: 'sub-physics', name: 'Physics', status: 'active' },
-        exams: null,
-      };
+      const sub = await createSubject({ name: 'Physics' });
+      const exam = await createExam({ name: 'JEE Advanced' });
+      const created = await createStudySession({
+        subjectId: sub.data!.id,
+        examId: exam.data!.id,
+        studyDate: '2026-10-07',
+        durationMinutes: 60,
+      });
 
-      const mockSingle = vi.fn().mockResolvedValue({ data: updatedRow, error: null });
-      const mockSelect = vi.fn().mockReturnValue({ single: mockSingle });
-      const mockEq2 = vi.fn().mockReturnValue({ select: mockSelect });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockUpdate = vi.fn().mockReturnValue({ eq: mockEq1 });
-
-      vi.mocked(supabase.from).mockReturnValue({
-        update: mockUpdate,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const result = await updateStudySession(
-        'sess-edit-2',
-        {
-          examId: null, // Clear exam
-        },
-        TEST_USER_ID
-      );
+      const result = await updateStudySession(created.data!.id, {
+        examId: null,
+      });
 
       expect(result.error).toBeNull();
       expect(result.data?.examId).toBeNull();
       expect(result.data?.exam).toBeNull();
-      expect(mockUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exam_id: null,
-        })
-      );
     });
 
     it('rejects invalid updates before persistence: non-positive duration', async () => {
-      const result = await updateStudySession(
-        'sess-edit-3',
-        { durationMinutes: 0 },
-        TEST_USER_ID
-      );
+      const result = await updateStudySession('sess-edit-3', { durationMinutes: 0 });
       expect(result.data).toBeNull();
       expect(result.error).toContain('greater than zero minutes');
     });
 
     it('rejects invalid updates before persistence: negative question counts', async () => {
-      const resTarget = await updateStudySession('s1', { targetQuestions: -1 }, TEST_USER_ID);
+      const resTarget = await updateStudySession('s1', { targetQuestions: -1 });
       expect(resTarget.error).toContain('cannot be negative');
 
-      const resCorrect = await updateStudySession('s1', { correctQuestions: -5 }, TEST_USER_ID);
+      const resCorrect = await updateStudySession('s1', { correctQuestions: -5 });
       expect(resCorrect.error).toContain('cannot be negative');
 
-      const resWrong = await updateStudySession('s1', { wrongQuestions: -2 }, TEST_USER_ID);
+      const resWrong = await updateStudySession('s1', { wrongQuestions: -2 });
       expect(resWrong.error).toContain('cannot be negative');
 
-      const resSkipped = await updateStudySession('s1', { skippedQuestions: -10 }, TEST_USER_ID);
+      const resSkipped = await updateStudySession('s1', { skippedQuestions: -10 });
       expect(resSkipped.error).toContain('cannot be negative');
     });
 
     it('rejects empty study date on edit', async () => {
-      const result = await updateStudySession('s1', { studyDate: '   ' }, TEST_USER_ID);
+      const result = await updateStudySession('s1', { studyDate: '   ' });
       expect(result.data).toBeNull();
       expect(result.error).toContain('Study date is required');
     });
   });
 
   // =========================================================================
-  // 5. SESSION DELETION & USER ISOLATION
+  // 5. SESSION DELETION
   // =========================================================================
-  describe('5. Session Deletion & User Isolation', () => {
-    it('deletes session strictly scoped to authenticated user_id', async () => {
-      const mockEq2 = vi.fn().mockResolvedValue({ error: null });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockDelete = vi.fn().mockReturnValue({ eq: mockEq1 });
+  describe('5. Session Deletion', () => {
+    it('deletes session from SQLite', async () => {
+      const sub = await createSubject({ name: 'Physics' });
+      const created = await createStudySession({
+        subjectId: sub.data!.id,
+        studyDate: '2026-10-07',
+        durationMinutes: 45,
+      });
 
-      vi.mocked(supabase.from).mockReturnValue({
-        delete: mockDelete,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const result = await deleteStudySession('sess-delete-1', TEST_USER_ID);
-
+      const result = await deleteStudySession(created.data!.id);
       expect(result.error).toBeNull();
-      expect(result.data).toBe(true);
-      expect(mockEq1).toHaveBeenCalledWith('id', 'sess-delete-1');
-      expect(mockEq2).toHaveBeenCalledWith('user_id', TEST_USER_ID);
+
+      const list = await listStudySessions();
+      expect(list.data).toHaveLength(0);
     });
 
     it('rejects deletion if session id is missing or whitespace', async () => {
-      const resultEmpty = await deleteStudySession('', TEST_USER_ID);
+      const resultEmpty = await deleteStudySession('');
       expect(resultEmpty.data).toBeNull();
       expect(resultEmpty.error).toBe('Session ID is required.');
 
-      const resultWhitespace = await deleteStudySession('   ', TEST_USER_ID);
+      const resultWhitespace = await deleteStudySession('   ');
       expect(resultWhitespace.data).toBeNull();
       expect(resultWhitespace.error).toBe('Session ID is required.');
-    });
-
-    it('propagates safe formatted error when database deletion encounters an RLS or database error', async () => {
-      const mockEq2 = vi.fn().mockResolvedValue({
-        error: { code: '42501', message: 'permission denied for table study_sessions' },
-      });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockDelete = vi.fn().mockReturnValue({ eq: mockEq1 });
-
-      vi.mocked(supabase.from).mockReturnValue({
-        delete: mockDelete,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const result = await deleteStudySession('sess-delete-unauthorized', TEST_USER_ID);
-
-      expect(result.data).toBeNull();
-      expect(result.error).toBe('Access denied. You do not have permission to modify this record.');
-    });
-
-    it('rejects deletion when user is unauthenticated', async () => {
-      vi.mocked(supabase.auth.getUser).mockResolvedValueOnce({
-        data: { user: null },
-        error: null,
-      } as unknown as Awaited<ReturnType<typeof supabase.auth.getUser>>);
-
-      const result = await deleteStudySession('sess-1');
-
-      expect(result.data).toBeNull();
-      expect(result.error).toContain('Authentication required');
-    });
-
-    it('prevents cross-user mutation by strictly binding user_id from session context', async () => {
-      // Simulate user attempting to update with another user's identity
-      const mockSingle = vi.fn().mockResolvedValue({
-        data: null,
-        error: { code: '42501', message: 'RLS policy violation' },
-      });
-      const mockSelect = vi.fn().mockReturnValue({ single: mockSingle });
-      const mockEq2 = vi.fn().mockReturnValue({ select: mockSelect });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockUpdate = vi.fn().mockReturnValue({ eq: mockEq1 });
-
-      vi.mocked(supabase.from).mockReturnValue({
-        update: mockUpdate,
-      } as unknown as ReturnType<typeof supabase.from>);
-
-      const result = await updateStudySession('sess-alien', { durationMinutes: 60 }, OTHER_USER_ID);
-      expect(result.data).toBeNull();
-      expect(result.error).toContain('Access denied');
     });
   });
 });

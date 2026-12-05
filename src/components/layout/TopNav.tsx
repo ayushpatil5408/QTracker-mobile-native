@@ -42,7 +42,7 @@ export const TopNav: React.FC = () => {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate(ROUTES.AUTH_LOGIN, { replace: true });
+    navigate(ROUTES.DASHBOARD, { replace: true });
   };
 
   const displayName = profile?.displayName || (user?.user_metadata?.display_name as string) || 'Aspirant';

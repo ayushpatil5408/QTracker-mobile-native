@@ -50,7 +50,7 @@ export const ProfilePage: React.FC = () => {
     async function loadData() {
       if (user?.id) {
         setIsLoadingProfile(true);
-        const res = await getProfile(user.id);
+        const res = await getProfile();
         if (isMounted && res.data) {
           setDisplayName(res.data.displayName);
           setTimezone(res.data.timezone);
@@ -82,10 +82,10 @@ export const ProfilePage: React.FC = () => {
     }
 
     setIsSaving(true);
-    const res = await updateProfile(
-      { displayName: cleanName, timezone: timezone.trim() },
-      user?.id
-    );
+    const res = await updateProfile({
+      displayName: cleanName,
+      timezone: timezone.trim(),
+    });
     setIsSaving(false);
 
     if (res.error) {
@@ -99,10 +99,11 @@ export const ProfilePage: React.FC = () => {
   const handleSignOut = async () => {
     setIsSigningOut(true);
     await signOut();
-    navigate(ROUTES.AUTH_LOGIN, { replace: true });
+    setIsSigningOut(false);
+    navigate(ROUTES.DASHBOARD, { replace: true });
   };
 
-  const userEmail = user?.email || profile?.email || 'Authenticated User';
+  const userEmail = user?.email || profile?.email || 'Local Device Profile';
 
   return (
     <div className="space-y-6 sm:space-y-8 max-w-3xl mx-auto animate-in fade-in duration-standard">

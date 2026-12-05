@@ -1,209 +1,187 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { initDatabase } from '@/db';
+import { LOCAL_USER_ID } from '@/data/repositories';
+import { getProfile, upsertProfile } from '@/services/profile';
+import {
+  isAppLockEnabled,
+  verifyPin,
+  authenticateWithBiometrics,
+  isBiometricEnabled,
+  getLockTimeoutSeconds,
+} from '@/services/appLock';
 import type { User, ServiceResult } from '@/types';
 import {
-  signIn as serviceSignIn,
-  signUp as serviceSignUp,
-  signInWithGoogle as serviceSignInWithGoogle,
-  signOut as serviceSignOut,
-  resetPassword as serviceResetPassword,
-  updatePassword as serviceUpdatePassword,
-  resendVerificationEmail as serviceResendVerification,
-  SignInResult,
-  SignUpResult,
-} from '@/services/auth';
-import { getProfile } from '@/services/profile';
-import { AuthContext, AuthContextValue } from './authContextDef';
+  AuthContext,
+  type AuthContextValue,
+  type LocalAuthUser,
+} from './authContextDef';
 
 export interface AuthProviderProps {
   children: React.ReactNode;
 }
 
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<SupabaseUser | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+export const LocalProfileProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [profile, setProfile] = useState<User | null>(null);
-  // isLoading strictly denotes initial session resolution on startup.
-  // Action mutations (signing in/up) must NOT toggle isLoading to prevent
-  // unmounting public/auth routes and destroying local form state.
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLocked, setIsLocked] = useState<boolean>(false);
+  const backgroundedAtRef = useRef<number | null>(null);
 
-  const fetchProfileForUser = useCallback(async (userId: string) => {
+  const loadLocalState = useCallback(async () => {
     try {
-      const res = await getProfile(userId);
-      if (res.data) {
-        setProfile(res.data);
+      await initDatabase();
+      const [profileRes, lockEnabled] = await Promise.all([
+        getProfile(),
+        isAppLockEnabled(),
+      ]);
+
+      if (profileRes.data) {
+        setProfile(profileRes.data);
+        setIsLocked(lockEnabled);
+      } else {
+        setProfile(null);
+        setIsLocked(false);
       }
-    } catch {
-      // Non-blocking
+    } catch (err) {
+      console.error('QTracker: failed to initialize local database:', err);
+    } finally {
+      setIsLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    void loadLocalState();
+  }, [loadLocalState]);
+
+  // Listen to native app state changes for background auto-lock
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const listenerPromise = CapacitorApp.addListener(
+      'appStateChange',
+      async ({ isActive }) => {
+        if (!isActive) {
+          backgroundedAtRef.current = Date.now();
+          return;
+        }
+
+        const backgroundedAt = backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        if (!backgroundedAt) return;
+
+        const [lockEnabled, timeoutSeconds] = await Promise.all([
+          isAppLockEnabled(),
+          getLockTimeoutSeconds(),
+        ]);
+
+        if (lockEnabled) {
+          const elapsedSeconds = (Date.now() - backgroundedAt) / 1000;
+          if (elapsedSeconds >= timeoutSeconds) {
+            setIsLocked(true);
+          }
+        }
+      }
+    );
+
+    return () => {
+      void listenerPromise.then((handle) => handle.remove());
+    };
   }, []);
 
   const refreshProfile = useCallback(async () => {
-    if (user?.id) {
-      await fetchProfileForUser(user.id);
+    const res = await getProfile();
+    if (res.data) {
+      setProfile(res.data);
+    } else {
+      setProfile(null);
     }
-  }, [user?.id, fetchProfileForUser]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    if (!isSupabaseConfigured()) {
-      setIsLoading(false);
-      return;
-    }
-
-    // 1. Initial cached session resolution
-    supabase.auth
-      .getSession()
-      .then(async ({ data: { session: initialSession }, error }) => {
-        if (!isMounted) return;
-
-        if (!error && initialSession) {
-          setSession(initialSession);
-          setUser(initialSession.user);
-          if (initialSession.user) {
-            await fetchProfileForUser(initialSession.user.id);
-          }
-        }
-      })
-      .catch((err) => {
-        console.error('QTracker Auth: initial session retrieval failed:', err);
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-
-    // 2. Official Supabase Auth state change listener
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
-      if (!isMounted) return;
-
-      setSession(newSession);
-      setUser(newSession?.user ?? null);
-
-      if (newSession?.user) {
-        await fetchProfileForUser(newSession.user.id);
-      } else {
-        setProfile(null);
-      }
-
-      setIsLoading(false);
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, [fetchProfileForUser]);
-
-  const handleSignIn = useCallback(
-    async (email: string, password: string): Promise<ServiceResult<SignInResult>> => {
-      const res = await serviceSignIn(email, password);
-      if (res.data) {
-        setUser(res.data.user);
-        setSession(res.data.session);
-        await fetchProfileForUser(res.data.user.id);
-      }
-      return res;
-    },
-    [fetchProfileForUser]
-  );
-
-  const handleSignUp = useCallback(
-    async (
-      email: string,
-      password: string,
-      displayName?: string,
-      timezone?: string
-    ): Promise<ServiceResult<SignUpResult>> => {
-      const res = await serviceSignUp(email, password, displayName, timezone);
-      if (res.data?.session && res.data.user) {
-        setUser(res.data.user);
-        setSession(res.data.session);
-        await fetchProfileForUser(res.data.user.id);
-      }
-      return res;
-    },
-    [fetchProfileForUser]
-  );
-
-  const handleSignInWithGoogle = useCallback(
-    async (redirectTo?: string): Promise<ServiceResult<{ url: string | null }>> => {
-      return serviceSignInWithGoogle(redirectTo);
-    },
-    []
-  );
-
-  const handleSignOut = useCallback(async (): Promise<ServiceResult<void>> => {
-    const res = await serviceSignOut();
-    setUser(null);
-    setSession(null);
-    setProfile(null);
-    return res;
   }, []);
 
-
-  const handleResetPassword = useCallback(
-    async (email: string, redirectTo?: string): Promise<ServiceResult<void>> => {
-      return serviceResetPassword(email, redirectTo);
+  const completeOnboarding = useCallback(
+    async (displayName: string, timezone: string): Promise<ServiceResult<User>> => {
+      const res = await upsertProfile({ displayName, timezone });
+      if (res.data) {
+        setProfile(res.data);
+        setIsLocked(false);
+      }
+      return res;
     },
     []
   );
 
-  const handleUpdatePassword = useCallback(
-    async (password: string): Promise<ServiceResult<void>> => {
-      return serviceUpdatePassword(password);
-    },
-    []
-  );
+  const lockApp = useCallback(() => {
+    setIsLocked(true);
+  }, []);
 
-  const handleResendVerification = useCallback(
-    async (email: string): Promise<ServiceResult<void>> => {
-      return serviceResendVerification(email);
-    },
-    []
-  );
+  const unlockWithPin = useCallback(async (pin: string): Promise<boolean> => {
+    const valid = await verifyPin(pin);
+    if (valid) {
+      setIsLocked(false);
+    }
+    return valid;
+  }, []);
 
-  const isAuthenticated = Boolean(user && session);
+  const unlockWithBiometrics = useCallback(async (): Promise<boolean> => {
+    const enabled = await isBiometricEnabled();
+    if (!enabled) return false;
+    const ok = await authenticateWithBiometrics();
+    if (ok) {
+      setIsLocked(false);
+    }
+    return ok;
+  }, []);
+
+  const signOut = useCallback(async (): Promise<ServiceResult<void>> => {
+    const lockEnabled = await isAppLockEnabled();
+    if (lockEnabled) {
+      setIsLocked(true);
+    }
+    return { data: null, error: null };
+  }, []);
+
+  const user = useMemo<LocalAuthUser | null>(() => {
+    if (!profile) return null;
+    return {
+      id: LOCAL_USER_ID,
+      email: null,
+      user_metadata: {
+        display_name: profile.displayName,
+        timezone: profile.timezone,
+      },
+    };
+  }, [profile]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       profile,
-      session,
       isLoading,
-      isAuthenticated,
-      signIn: handleSignIn,
-      signUp: handleSignUp,
-      signInWithGoogle: handleSignInWithGoogle,
-      signOut: handleSignOut,
-      resetPassword: handleResetPassword,
-      updatePassword: handleUpdatePassword,
-      resendVerification: handleResendVerification,
+      isAuthenticated: Boolean(profile) && !isLocked,
+      needsOnboarding: !isLoading && !profile,
+      isLocked,
+      completeOnboarding,
       refreshProfile,
+      lockApp,
+      unlockWithPin,
+      unlockWithBiometrics,
+      signOut,
     }),
     [
       user,
       profile,
-      session,
       isLoading,
-      isAuthenticated,
-      handleSignIn,
-      handleSignUp,
-      handleSignInWithGoogle,
-      handleSignOut,
-      handleResetPassword,
-      handleUpdatePassword,
-      handleResendVerification,
+      isLocked,
+      completeOnboarding,
       refreshProfile,
+      lockApp,
+      unlockWithPin,
+      unlockWithBiometrics,
+      signOut,
     ]
   );
 
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
+
+export const AuthProvider = LocalProfileProvider;

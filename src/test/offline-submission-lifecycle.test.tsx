@@ -15,7 +15,7 @@ import * as subjectsService from '@/services/subjects';
 import * as examsService from '@/services/exams';
 import * as authContextModule from '@/context/AuthContext';
 import * as onlineStatusModule from '@/hooks/useOnlineStatus';
-import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
+import type { LocalAuthUser } from '@/context/authContextDef';
 import type { Subject, Exam, StudySession, User } from '@/types';
 
 describe('Phase 7.2: Offline Submission & Reliable Synchronization Lifecycle', () => {
@@ -68,19 +68,11 @@ describe('Phase 7.2: Offline Submission & Reliable Synchronization Lifecycle', (
 
     // Default: Authenticated as USER_A
     vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
-      user: { id: USER_A, email: 'student_a@qtracker.app' } as unknown as SupabaseUser,
+      ...authContextModule.defaultAuthContextValue,
+      user: { id: USER_A, email: null } as LocalAuthUser,
       profile: { id: USER_A, displayName: 'Student A' } as unknown as User,
-      session: {} as unknown as Session,
       isLoading: false,
       isAuthenticated: true,
-      signIn: vi.fn(),
-      signUp: vi.fn(),
-      signInWithGoogle: vi.fn(),
-      signOut: vi.fn(),
-      resetPassword: vi.fn(),
-      updatePassword: vi.fn(),
-      resendVerification: vi.fn(),
-      refreshProfile: vi.fn(),
     });
 
 
@@ -258,8 +250,7 @@ describe('Phase 7.2: Offline Submission & Reliable Synchronization Lifecycle', (
       expect(createSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           clientSubmissionId: stableSubmissionId,
-        }),
-        USER_A
+        })
       );
 
       // Verify success feedback
@@ -333,19 +324,11 @@ describe('Phase 7.2: Offline Submission & Reliable Synchronization Lifecycle', (
 
       // Switch auth context to User B
       vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
-        user: { id: USER_B, email: 'student_b@qtracker.app' } as unknown as SupabaseUser,
+        ...authContextModule.defaultAuthContextValue,
+        user: { id: USER_B, email: null } as LocalAuthUser,
         profile: { id: USER_B, displayName: 'Student B' } as unknown as User,
-        session: {} as unknown as Session,
         isLoading: false,
         isAuthenticated: true,
-        signIn: vi.fn(),
-        signUp: vi.fn(),
-        signInWithGoogle: vi.fn(),
-        signOut: vi.fn(),
-        resetPassword: vi.fn(),
-        updatePassword: vi.fn(),
-        resendVerification: vi.fn(),
-        refreshProfile: vi.fn(),
       });
 
       vi.spyOn(subjectsService, 'listSubjects').mockResolvedValue({
@@ -432,7 +415,7 @@ describe('Phase 7.2: Offline Submission & Reliable Synchronization Lifecycle', (
       );
 
       // Canonical database listStudySessions only queries Supabase study_sessions
-      const sessionsResult = await studySessionsService.listStudySessions(undefined, USER_A);
+      const sessionsResult = await studySessionsService.listStudySessions();
 
       // Must be empty (or contain only canonical server sessions)
       expect(sessionsResult.data).toHaveLength(0);

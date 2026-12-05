@@ -5,7 +5,6 @@
 
 export * from './errors';
 export * from './authContext';
-export * from './auth';
 export * from './subjects';
 export * from './exams';
 export * from './studySessions';

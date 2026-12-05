@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
-import { ProtectedRoute, PublicOnlyRoute } from '@/components/auth';
+import { ProtectedRoute } from '@/components/auth';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LogSessionPage } from '@/pages/LogSessionPage';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
@@ -10,13 +10,6 @@ import { InboxPage } from '@/pages/InboxPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-
-// Auth Pages
-import { LoginPage } from '@/features/auth/LoginPage';
-import { SignupPage } from '@/features/auth/SignupPage';
-import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
-import { VerifyPage } from '@/features/auth/VerifyPage';
-import { UpdatePasswordPage } from '@/features/auth/UpdatePasswordPage';
 import { ROUTES } from '@/lib/constants';
 
 export const router = createBrowserRouter(
@@ -65,56 +58,6 @@ export const router = createBrowserRouter(
         },
       ],
     },
-    // Public-Only Auth Routes (Redirects authenticated users to cockpit)
-    {
-      path: ROUTES.AUTH_LOGIN,
-      element: (
-        <ErrorBoundary>
-          <PublicOnlyRoute>
-            <LoginPage />
-          </PublicOnlyRoute>
-        </ErrorBoundary>
-      ),
-    },
-    {
-      path: ROUTES.AUTH_SIGNUP,
-      element: (
-        <ErrorBoundary>
-          <PublicOnlyRoute>
-            <SignupPage />
-          </PublicOnlyRoute>
-        </ErrorBoundary>
-      ),
-    },
-    {
-      path: ROUTES.AUTH_FORGOT_PASSWORD,
-      element: (
-        <ErrorBoundary>
-          <PublicOnlyRoute>
-            <ForgotPasswordPage />
-          </PublicOnlyRoute>
-        </ErrorBoundary>
-      ),
-    },
-    {
-      path: ROUTES.AUTH_VERIFY,
-      element: (
-        <ErrorBoundary>
-          <PublicOnlyRoute>
-            <VerifyPage />
-          </PublicOnlyRoute>
-        </ErrorBoundary>
-      ),
-    },
-    {
-      path: ROUTES.AUTH_UPDATE_PASSWORD,
-      element: (
-        <ErrorBoundary>
-          <UpdatePasswordPage />
-        </ErrorBoundary>
-      ),
-    },
-    // 404 Catch-all
     {
       path: '*',
       element: (

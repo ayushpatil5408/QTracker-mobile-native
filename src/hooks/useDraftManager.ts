@@ -321,8 +321,7 @@ export function useDraftManager({
               typeof current.skippedQuestions === 'number' ? current.skippedQuestions : null,
             notes: current.notes.trim() || null,
             clientSubmissionId: currentClientSubmissionId,
-          },
-          userId
+          }
         );
 
         if (result.error) {
@@ -413,8 +412,7 @@ export function useDraftManager({
             skippedQuestions: pendingToSync.skippedQuestions,
             notes: pendingToSync.notes.trim() || null,
             clientSubmissionId: pendingToSync.clientSubmissionId,
-          },
-          userId
+          }
         );
 
         if (result.error) {

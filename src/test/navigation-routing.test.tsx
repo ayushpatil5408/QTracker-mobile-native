@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { SqlJsMemoryAdapter } from '@/db/sqlJsAdapter';
+import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
+import { clearRepositoryCache } from '@/data/repositories';
 import { AppShell } from '@/components/layout/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LogSessionPage } from '@/pages/LogSessionPage';
@@ -64,6 +67,16 @@ function createTestRouter(initialEntries: string[]) {
 }
 
 describe('QTracker Phase 1 Navigation & Shell Refinement', () => {
+  beforeEach(async () => {
+    clearRepositoryCache();
+    const adapter = await SqlJsMemoryAdapter.create();
+    await setDatabaseForTesting(adapter);
+  });
+
+  afterEach(async () => {
+    await resetDatabaseForTesting();
+    clearRepositoryCache();
+  });
   it('renders the refined Dashboard with contextual greeting and authoritative KPIs', () => {
     const router = createTestRouter([ROUTES.DASHBOARD]);
     render(<RouterProvider router={router} future={{ v7_startTransition: true }} />);
