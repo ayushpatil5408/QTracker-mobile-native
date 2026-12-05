@@ -1,8 +1,10 @@
-import 'fake-indexeddb/auto';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { saveDraft, listDrafts, DRAFT_DB_NAME } from '@/lib/draftStorage';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { saveDraft, listDrafts } from '@/lib/draftStorage';
 import { computeMetrics, aggregatePeriodSummary } from '@/lib/metrics';
 import * as studySessionsService from '@/services/studySessions';
+import { SqlJsMemoryAdapter } from '@/db/sqlJsAdapter';
+import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
+import { clearRepositoryCache } from '@/data/repositories';
 import type { StudySessionWithRelations } from '@/types';
 
 describe('Phase 7.1: Analytics & History Isolation Boundary', () => {
@@ -10,13 +12,14 @@ describe('Phase 7.1: Analytics & History Isolation Boundary', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
+    clearRepositoryCache();
+    const adapter = await SqlJsMemoryAdapter.create();
+    await setDatabaseForTesting(adapter);
+  });
 
-    const dbs = await indexedDB.databases();
-    for (const dbInfo of dbs) {
-      if (dbInfo.name === DRAFT_DB_NAME) {
-        indexedDB.deleteDatabase(DRAFT_DB_NAME);
-      }
-    }
+  afterEach(async () => {
+    await resetDatabaseForTesting();
+    clearRepositoryCache();
   });
 
   it('guarantees local drafts in IndexedDB do not appear in listStudySessions (History query)', async () => {

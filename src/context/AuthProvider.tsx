@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { initDatabase } from '@/db';
 import { LOCAL_USER_ID } from '@/data/repositories';
 import { getProfile, upsertProfile } from '@/services/profile';
+import { evaluateAndNotifyLocalAlerts } from '@/services/localNotifications';
 import {
   isAppLockEnabled,
   verifyPin,
@@ -81,6 +82,7 @@ export const LocalProfileProvider: React.FC<AuthProviderProps> = ({ children }) 
             setIsLocked(true);
           }
         }
+        void evaluateAndNotifyLocalAlerts();
       }
     );
 

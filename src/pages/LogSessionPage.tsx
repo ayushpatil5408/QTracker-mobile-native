@@ -21,14 +21,11 @@ import {
   listExams,
   createExam,
   createStudySession,
-  listStudySessions,
-  processAndPersistAlerts,
+  evaluateAndNotifyLocalAlerts,
 } from '@/services';
 import { useAuth } from '@/context/AuthContext';
 import { useDraftManager } from '@/hooks/useDraftManager';
-import { saveDraft, generateClientSubmissionId } from '@/lib/draftStorage';
 import { DraftRecoveryBanner } from '@/components/sessions/DraftRecoveryBanner';
-import { PendingSubmissionBanner } from '@/components/sessions/PendingSubmissionBanner';
 import { DraftStatusIndicator } from '@/components/sessions/DraftStatusIndicator';
 import type { Subject, Exam, StudySessionDraft } from '@/types';
 import {
@@ -94,20 +91,14 @@ export const LogSessionPage: React.FC = () => {
 
   // Draft Manager Hook
   const {
-    isOnline,
     availableDraft,
-    pendingSubmission,
     activeDraftId,
     isSavingDraft,
-    isSyncing,
     lastSavedAt,
     isDiscarding,
     saveDraftNow,
-    retryPendingSubmission,
     resumeAvailableDraft,
     discardAvailableDraft,
-    resumePendingSubmission,
-    discardPendingSubmission,
     clearActiveDraft,
   } = useDraftManager({
     userId: user?.id,
@@ -129,11 +120,6 @@ export const LogSessionPage: React.FC = () => {
     if (!availableDraft?.subjectId) return undefined;
     return subjects.find((s) => s.id === availableDraft.subjectId)?.name;
   }, [availableDraft, subjects]);
-
-  const pendingSubmissionSubjectName = useMemo(() => {
-    if (!pendingSubmission?.subjectId) return undefined;
-    return subjects.find((s) => s.id === pendingSubmission.subjectId)?.name;
-  }, [pendingSubmission, subjects]);
 
   // Load active subjects and exams from real database service
   const loadEntities = useCallback(async () => {
@@ -268,37 +254,7 @@ export const LogSessionPage: React.FC = () => {
 
     setIsSubmitting(true);
 
-    const clientSubmissionId =
-      pendingSubmission?.clientSubmissionId ||
-      generateClientSubmissionId(user.id);
-
     try {
-      if (!isOnline) {
-        // Step 10: Offline state - preserve safely in IndexedDB as pending_submission
-        await saveDraft(
-          {
-            id: activeDraftId || undefined,
-            studyDate,
-            subjectId: subject,
-            examId: exam === 'none' ? null : exam,
-            durationMinutes: Number(durationMinutes),
-            targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
-            correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
-            wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
-            skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-            notes,
-            status: 'pending_submission',
-            clientSubmissionId,
-          },
-          user.id
-        );
-
-        setErrorMessage(
-          'Network offline. Your study session draft has been safely saved locally to this device and can be submitted when reconnected.'
-        );
-        return;
-      }
-
       const result = await createStudySession({
         subjectId: subject,
         examId: exam === 'none' ? null : exam,
@@ -309,39 +265,13 @@ export const LogSessionPage: React.FC = () => {
         wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
         skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
         notes: notes.trim() || null,
-        clientSubmissionId,
       });
 
       if (result.error) {
-        // Guarantee draft is preserved in IndexedDB as pending_submission when server creation fails
-        await saveDraft(
-          {
-            id: activeDraftId || undefined,
-            studyDate,
-            subjectId: subject,
-            examId: exam === 'none' ? null : exam,
-            durationMinutes: Number(durationMinutes),
-            targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
-            correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
-            wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
-            skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-            notes,
-            status: 'pending_submission',
-            clientSubmissionId,
-          },
-          user.id
-        );
-
-        setErrorMessage(
-          !isOnline
-            ? 'Network offline. Your study session draft has been safely saved locally to this device and can be submitted when reconnected.'
-            : `${result.error}. Your draft is safely preserved on this device.`
-        );
+        setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
       } else {
         setIsSavedFeedback(true);
-        // Confirmed server persistence: Clear local draft / pending record from IndexedDB
         await clearActiveDraft();
-        // Clear question inputs and notes, keep subject and date
         setTargetQuestions('');
         setCorrectQuestions('');
         setWrongQuestions('');
@@ -349,39 +279,11 @@ export const LogSessionPage: React.FC = () => {
         setNotes('');
         setDurationMinutes(60);
 
-        // Non-blocking performance alert evaluation
-        listStudySessions({})
-          .then((sessionsRes) => {
-            if (sessionsRes.data) {
-              processAndPersistAlerts(sessionsRes.data).catch(() => {});
-            }
-          })
-          .catch(() => {});
+        // Non-blocking local performance alert evaluation + OS notification
+        void evaluateAndNotifyLocalAlerts();
       }
     } catch {
-      await saveDraft(
-        {
-          id: activeDraftId || undefined,
-          studyDate,
-          subjectId: subject,
-          examId: exam === 'none' ? null : exam,
-          durationMinutes: Number(durationMinutes),
-          targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
-          correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
-          wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
-          skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-          notes,
-          status: 'pending_submission',
-          clientSubmissionId,
-        },
-        user.id
-      );
-
-      setErrorMessage(
-        !isOnline
-          ? 'Network offline. Your study session draft has been safely saved locally to this device and can be submitted when reconnected.'
-          : 'An unexpected connection error occurred. Your draft has been preserved locally.'
-      );
+      setErrorMessage('An unexpected error occurred while saving. Your draft has been preserved locally.');
     } finally {
       setIsSubmitting(false);
     }
@@ -424,48 +326,15 @@ export const LogSessionPage: React.FC = () => {
         </div>
         <div className="shrink-0 self-start sm:self-center">
           <DraftStatusIndicator
-            isOnline={isOnline}
+            isOnline={true}
             isSaving={isSavingDraft}
-            isSyncing={isSyncing || isSubmitting}
-            hasPendingSubmission={Boolean(pendingSubmission)}
+            isSyncing={isSubmitting}
+            hasPendingSubmission={false}
             lastSavedAt={lastSavedAt}
             hasActiveDraft={Boolean(activeDraftId)}
           />
         </div>
       </header>
-
-      {/* Pending Submission Banner if offline submission exists */}
-      {pendingSubmission && (
-        <PendingSubmissionBanner
-          submission={pendingSubmission}
-          subjectName={pendingSubmissionSubjectName}
-          isOnline={isOnline}
-          isSyncing={isSyncing}
-          onRetry={async () => {
-            setErrorMessage(null);
-            const res = await retryPendingSubmission(pendingSubmission);
-            if (res.success) {
-              setIsSavedFeedback(true);
-              listStudySessions({})
-                .then((sessionsRes) => {
-                  if (sessionsRes.data) {
-                    processAndPersistAlerts(sessionsRes.data).catch(() => {});
-                  }
-                })
-                .catch(() => {});
-            } else if (res.error) {
-              setErrorMessage(
-                res.isOffline
-                  ? 'Network offline. Your study session draft has been safely saved locally to this device and can be submitted when reconnected.'
-                  : `${res.error}. Your draft is safely preserved on this device.`
-              );
-            }
-          }}
-          onResume={resumePendingSubmission}
-          onDiscard={() => void discardPendingSubmission()}
-          isDiscarding={isDiscarding}
-        />
-      )}
 
       {/* Draft Recovery Banner if unfinished draft exists */}
       {availableDraft && (
@@ -766,8 +635,8 @@ export const LogSessionPage: React.FC = () => {
                     variant="primary"
                     size="md"
                     className="font-semibold"
-                    isLoading={isSubmitting || isSyncing}
-                    disabled={isSubmitting || isSyncing || subjects.length === 0}
+                    isLoading={isSubmitting}
+                    disabled={isSubmitting || subjects.length === 0}
                   >
                     Save Study Session
                   </Button>

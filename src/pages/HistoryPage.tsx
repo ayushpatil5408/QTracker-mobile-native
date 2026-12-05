@@ -7,6 +7,7 @@ import {
   deleteStudySession,
   listSubjects,
   listExams,
+  evaluateAndNotifyLocalAlerts,
 } from '@/services';
 import type { StudySessionWithRelations, Subject, Exam } from '@/types';
 import {
@@ -140,6 +141,7 @@ export const HistoryPage: React.FC = () => {
     if (selectedSession?.id === updatedSession.id) {
       setSelectedSession(updatedSession);
     }
+    void evaluateAndNotifyLocalAlerts();
   };
 
   const handleDeleteSession = async (id: string) => {
@@ -158,6 +160,7 @@ export const HistoryPage: React.FC = () => {
         setIsDrawerOpen(false);
         setSelectedSession(null);
       }
+      void evaluateAndNotifyLocalAlerts();
     }
     setDeletingId(null);
   };

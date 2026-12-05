@@ -1,9 +1,11 @@
-import 'fake-indexeddb/auto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LogSessionPage } from '@/pages/LogSessionPage';
-import { saveDraft, getDraft, listDrafts, DRAFT_DB_NAME } from '@/lib/draftStorage';
+import { saveDraft, getDraft, listDrafts } from '@/lib/draftStorage';
+import { SqlJsMemoryAdapter } from '@/db/sqlJsAdapter';
+import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
+import { clearRepositoryCache } from '@/data/repositories';
 import * as studySessionsService from '@/services/studySessions';
 import * as subjectsService from '@/services/subjects';
 import * as examsService from '@/services/exams';
@@ -43,14 +45,9 @@ describe('Phase 7.1: Draft Lifecycle & UI Integration', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
-
-    // Reset IndexedDB
-    const dbs = await indexedDB.databases();
-    for (const dbInfo of dbs) {
-      if (dbInfo.name === DRAFT_DB_NAME) {
-        indexedDB.deleteDatabase(DRAFT_DB_NAME);
-      }
-    }
+    clearRepositoryCache();
+    const adapter = await SqlJsMemoryAdapter.create();
+    await setDatabaseForTesting(adapter);
 
     // Mock AuthContext
     vi.spyOn(authContextModule, 'useAuth').mockReturnValue({
@@ -77,8 +74,10 @@ describe('Phase 7.1: Draft Lifecycle & UI Integration', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await resetDatabaseForTesting();
+    clearRepositoryCache();
   });
 
   it('renders LogSessionPage with initial default state and draft status indicator', async () => {
