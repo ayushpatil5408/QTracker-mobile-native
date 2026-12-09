@@ -6,6 +6,7 @@ import type {
   EntityStatus,
   CreateStudySessionInput,
   UpdateStudySessionInput,
+  StudyActivityType,
 } from '@/types';
 import { generateUuid } from '@/lib/uuid';
 import {
@@ -18,6 +19,8 @@ interface StudySessionJoinedRow {
   id: string;
   subject_id: string;
   exam_id: string | null;
+  activity_type: StudyActivityType | null;
+  activity_label: string | null;
   study_date: string;
   duration_minutes: number;
   target_questions: number | null;
@@ -42,6 +45,8 @@ function mapSessionWithRelations(
     userId: LOCAL_USER_ID,
     subjectId: row.subject_id,
     examId: row.exam_id,
+    activityType: row.activity_type ?? 'question_solving',
+    activityLabel: row.activity_label ?? null,
     studyDate: row.study_date,
     durationMinutes: row.duration_minutes,
     targetQuestions: row.target_questions,
@@ -109,6 +114,8 @@ const BASE_SELECT = `
     ss.id,
     ss.subject_id,
     ss.exam_id,
+    ss.activity_type,
+    ss.activity_label,
     ss.study_date,
     ss.duration_minutes,
     ss.target_questions,
@@ -162,14 +169,16 @@ export class SqliteStudySessionRepository implements StudySessionRepository {
 
     await this.db.execute(
       `INSERT INTO study_sessions (
-        id, subject_id, exam_id, study_date, duration_minutes,
+        id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
         target_questions, correct_questions, wrong_questions, skipped_questions,
         notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         input.subjectId,
         input.examId ?? null,
+        input.activityType ?? 'question_solving',
+        input.activityLabel ?? null,
         input.studyDate,
         input.durationMinutes,
         input.targetQuestions ?? null,
@@ -198,6 +207,14 @@ export class SqliteStudySessionRepository implements StudySessionRepository {
     if (input.examId !== undefined) {
       sets.push('exam_id = ?');
       params.push(input.examId);
+    }
+    if (input.activityType !== undefined) {
+      sets.push('activity_type = ?');
+      params.push(input.activityType);
+    }
+    if (input.activityLabel !== undefined) {
+      sets.push('activity_label = ?');
+      params.push(input.activityLabel);
     }
     if (input.studyDate !== undefined) {
       sets.push('study_date = ?');

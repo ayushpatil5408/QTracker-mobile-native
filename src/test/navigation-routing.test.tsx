@@ -88,7 +88,7 @@ describe('QTracker Phase 1 Navigation & Shell Refinement', () => {
 
     // Verify 4 primary KPI metrics with truthful empty values
     expect(screen.getByText('Study Time')).toBeInTheDocument();
-    expect(screen.getByText('0m')).toBeInTheDocument();
+    expect(screen.getAllByText('0m').length).toBeGreaterThanOrEqual(1);
 
     expect(screen.getByText('Questions')).toBeInTheDocument();
     expect(screen.getByText('0')).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '@/db/adapter';
+import type { StudyActivityType } from '@/types';
 import type { StudySessionDraft } from '@/types/draft';
 import {
   LOCAL_USER_ID,
@@ -10,6 +11,8 @@ interface DraftRow {
   id: string;
   subject_id: string;
   exam_id: string | null;
+  activity_type: StudyActivityType | null;
+  activity_label: string | null;
   study_date: string;
   duration_minutes: number;
   target_questions: number | null;
@@ -27,6 +30,8 @@ function mapDraft(row: DraftRow): StudySessionDraft {
     userId: LOCAL_USER_ID,
     subjectId: row.subject_id,
     examId: row.exam_id,
+    activityType: row.activity_type ?? 'question_solving',
+    activityLabel: row.activity_label ?? null,
     studyDate: row.study_date,
     durationMinutes: row.duration_minutes,
     targetQuestions: row.target_questions,
@@ -74,6 +79,8 @@ export class SqliteDraftRepository implements DraftRepository {
         `UPDATE session_drafts SET
           subject_id = ?,
           exam_id = ?,
+          activity_type = ?,
+          activity_label = ?,
           study_date = ?,
           duration_minutes = ?,
           target_questions = ?,
@@ -86,6 +93,8 @@ export class SqliteDraftRepository implements DraftRepository {
         [
           input.subjectId,
           input.examId,
+          input.activityType ?? 'question_solving',
+          input.activityLabel ?? null,
           input.studyDate,
           input.durationMinutes,
           input.targetQuestions,
@@ -100,14 +109,16 @@ export class SqliteDraftRepository implements DraftRepository {
     } else {
       await this.db.execute(
         `INSERT INTO session_drafts (
-          id, subject_id, exam_id, study_date, duration_minutes,
+          id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
           target_questions, correct_questions, wrong_questions, skipped_questions,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.id,
           input.subjectId,
           input.examId,
+          input.activityType ?? 'question_solving',
+          input.activityLabel ?? null,
           input.studyDate,
           input.durationMinutes,
           input.targetQuestions,

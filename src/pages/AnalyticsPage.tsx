@@ -23,12 +23,14 @@ import {
   AccuracyVolumeRelationshipChart,
   PeriodComparisonBadge,
 } from '@/components/analytics';
+import { ActivityBreakdownCard } from '@/components/analytics/ActivityBreakdownCard';
 import { formatDuration, formatPercentage } from '@/lib/formatters';
 import {
   listStudySessions,
   listSubjects,
   listExams,
   computeAnalytics,
+  filterSessions,
   formatYMD,
   addDays,
 } from '@/services';
@@ -163,6 +165,11 @@ export const AnalyticsPage: React.FC = () => {
   const analyticsResult = useMemo(() => {
     return computeAnalytics(allSessions, filterDefinition);
   }, [allSessions, filterDefinition]);
+
+  const currentPeriodSessions = useMemo(
+    () => filterSessions(allSessions, filterDefinition).current,
+    [allSessions, filterDefinition]
+  );
 
   const { summary, comparison, outcomeTotals, hasAnySessions, hasSufficientQuestionData } =
     analyticsResult;
@@ -647,6 +654,12 @@ export const AnalyticsPage: React.FC = () => {
               </CardContent>
             </Card>
           </div>
+
+          <ActivityBreakdownCard
+            sessions={currentPeriodSessions}
+            title="Time Allocation by Study Purpose"
+            description="Combined breakdown of MCQs, video lectures, note-making, revision, and reading"
+          />
         </div>
     </div>
   );

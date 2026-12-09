@@ -18,6 +18,7 @@ import {
   StudyTimeTrendChart,
   PeriodComparisonBadge,
 } from '@/components/analytics';
+import { ActivityBreakdownCard } from '@/components/analytics/ActivityBreakdownCard';
 import { formatDuration, formatPercentage } from '@/lib/formatters';
 import { calculateAttempted, calculateAccuracy } from '@/lib/metrics';
 import {
@@ -25,6 +26,7 @@ import {
   listSubjects,
   listExams,
   computeAnalytics,
+  filterSessions,
   listNotifications,
   markNotificationRead,
   processAndPersistAlerts,
@@ -164,6 +166,11 @@ export const DashboardPage: React.FC = () => {
   const analyticsResult = useMemo(() => {
     return computeAnalytics(allSessions, { timeWindow: mappedTimeWindow });
   }, [allSessions, mappedTimeWindow]);
+
+  const currentPeriodSessions = useMemo(
+    () => filterSessions(allSessions, { timeWindow: mappedTimeWindow }).current,
+    [allSessions, mappedTimeWindow]
+  );
 
   const { summary, comparison, outcomeTotals, hasAnySessions } = analyticsResult;
   const recentSessions = allSessions.slice(0, 5);
@@ -468,6 +475,9 @@ export const DashboardPage: React.FC = () => {
               )}
             </CardContent>
           </Card>
+
+          {/* Study Time by Purpose Breakdown */}
+          <ActivityBreakdownCard sessions={currentPeriodSessions} />
 
           {/* Recent Activity Section */}
           <Card variant="glass">

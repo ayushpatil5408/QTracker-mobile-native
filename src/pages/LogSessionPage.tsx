@@ -28,7 +28,16 @@ import { useDraftManager } from '@/hooks/useDraftManager';
 import { triggerSuccessHaptic } from '@/lib/haptics';
 import { DraftRecoveryBanner } from '@/components/sessions/DraftRecoveryBanner';
 import { DraftStatusIndicator } from '@/components/sessions/DraftStatusIndicator';
-import type { Subject, Exam, StudySessionDraft } from '@/types';
+import {
+  STUDY_ACTIVITIES,
+  getActivityMeta,
+} from '@/lib/activityBreakdown';
+import type {
+  Subject,
+  Exam,
+  StudySessionDraft,
+  StudyActivityType,
+} from '@/types';
 import {
   CheckCircle2,
   AlertCircle,
@@ -63,12 +72,30 @@ export const LogSessionPage: React.FC = () => {
   );
   const [subject, setSubject] = useState<string>('');
   const [exam, setExam] = useState<string>('none'); // Exam is strictly optional
+  const [activityType, setActivityType] = useState<StudyActivityType>('question_solving');
+  const [activityLabel, setActivityLabel] = useState<string>('');
   const [durationMinutes, setDurationMinutes] = useState<number | ''>(60);
   const [targetQuestions, setTargetQuestions] = useState<number | ''>('');
   const [correctQuestions, setCorrectQuestions] = useState<number | ''>('');
   const [wrongQuestions, setWrongQuestions] = useState<number | ''>('');
   const [skippedQuestions, setSkippedQuestions] = useState<number | ''>('');
   const [notes, setNotes] = useState<string>('');
+
+  // Multi-activity queue so users can log e.g. Video Lectures + Note Making + MCQs together
+  interface QueuedActivity {
+    id: string;
+    subjectId: string;
+    examId: string | null;
+    activityType: StudyActivityType;
+    activityLabel: string | null;
+    durationMinutes: number;
+    targetQuestions: number | null;
+    correctQuestions: number | null;
+    wrongQuestions: number | null;
+    skippedQuestions: number | null;
+    notes: string | null;
+  }
+  const [queuedActivities, setQueuedActivities] = useState<QueuedActivity[]>([]);
 
   // Submission feedback
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -80,6 +107,8 @@ export const LogSessionPage: React.FC = () => {
     setStudyDate(draft.studyDate);
     setSubject(draft.subjectId);
     setExam(draft.examId ?? 'none');
+    setActivityType(draft.activityType ?? 'question_solving');
+    setActivityLabel(draft.activityLabel ?? '');
     setDurationMinutes(draft.durationMinutes);
     setTargetQuestions(draft.targetQuestions ?? '');
     setCorrectQuestions(draft.correctQuestions ?? '');
@@ -228,27 +257,65 @@ export const LogSessionPage: React.FC = () => {
     }
   };
 
+  const handleAddToQueue = () => {
+    setErrorMessage(null);
+    setIsSavedFeedback(false);
+    if (!subject) {
+      setErrorMessage('Please select a subject before adding an activity.');
+      return;
+    }
+    if (typeof durationMinutes !== 'number' || durationMinutes <= 0) {
+      setErrorMessage('Duration must be greater than zero minutes.');
+      return;
+    }
+
+    const entry: QueuedActivity = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      subjectId: subject,
+      examId: exam === 'none' ? null : exam,
+      activityType,
+      activityLabel:
+        activityType === 'other' ? activityLabel.trim() || null : null,
+      durationMinutes: Number(durationMinutes),
+      targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
+      correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
+      wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
+      skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
+      notes: notes.trim() || null,
+    };
+
+    setQueuedActivities((prev) => [...prev, entry]);
+    setTargetQuestions('');
+    setCorrectQuestions('');
+    setWrongQuestions('');
+    setSkippedQuestions('');
+    setNotes('');
+    setDurationMinutes(45);
+  };
+
+  const handleRemoveFromQueue = (id: string) => {
+    setQueuedActivities((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setIsSavedFeedback(false);
 
-    if (!user) {
-      setErrorMessage('You must be signed in to log study sessions.');
+    if (!user?.id) {
+      setErrorMessage('You must be signed in to save study sessions.');
       return;
     }
 
-    if (!subject) {
-      setErrorMessage('Please select or create a subject first.');
+    const hasCurrentEntry =
+      Boolean(subject) && typeof durationMinutes === 'number' && durationMinutes > 0;
+
+    if (queuedActivities.length === 0 && !subject) {
+      setErrorMessage('Please select or create a subject before saving.');
       return;
     }
 
-    if (!studyDate) {
-      setErrorMessage('Study date is required.');
-      return;
-    }
-
-    if (typeof durationMinutes !== 'number' || durationMinutes <= 0) {
+    if (queuedActivities.length === 0 && (typeof durationMinutes !== 'number' || durationMinutes <= 0)) {
       setErrorMessage('Duration must be greater than zero minutes.');
       return;
     }
@@ -256,34 +323,59 @@ export const LogSessionPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const result = await createStudySession({
-        subjectId: subject,
-        examId: exam === 'none' ? null : exam,
-        studyDate,
-        durationMinutes: Number(durationMinutes),
-        targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
-        correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
-        wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
-        skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-        notes: notes.trim() || null,
-      });
-
-      if (result.error) {
-        setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
-      } else {
-        setIsSavedFeedback(true);
-        void triggerSuccessHaptic();
-        await clearActiveDraft();
-        setTargetQuestions('');
-        setCorrectQuestions('');
-        setWrongQuestions('');
-        setSkippedQuestions('');
-        setNotes('');
-        setDurationMinutes(60);
-
-        // Non-blocking local performance alert evaluation + OS notification
-        void evaluateAndNotifyLocalAlerts();
+      const entriesToSave: QueuedActivity[] = [...queuedActivities];
+      if (hasCurrentEntry) {
+        entriesToSave.push({
+          id: 'current',
+          subjectId: subject,
+          examId: exam === 'none' ? null : exam,
+          activityType,
+          activityLabel:
+            activityType === 'other' ? activityLabel.trim() || null : null,
+          durationMinutes: Number(durationMinutes),
+          targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
+          correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
+          wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
+          skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
+          notes: notes.trim() || null,
+        });
       }
+
+      for (const entry of entriesToSave) {
+        const result = await createStudySession({
+          subjectId: entry.subjectId,
+          examId: entry.examId,
+          activityType: entry.activityType,
+          activityLabel: entry.activityLabel,
+          studyDate,
+          durationMinutes: entry.durationMinutes,
+          targetQuestions: entry.targetQuestions,
+          correctQuestions: entry.correctQuestions,
+          wrongQuestions: entry.wrongQuestions,
+          skippedQuestions: entry.skippedQuestions,
+          notes: entry.notes,
+        });
+
+        if (result.error) {
+          setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
+          return;
+        }
+      }
+
+      setIsSavedFeedback(true);
+      void triggerSuccessHaptic();
+      await clearActiveDraft();
+      setQueuedActivities([]);
+      setTargetQuestions('');
+      setCorrectQuestions('');
+      setWrongQuestions('');
+      setSkippedQuestions('');
+      setNotes('');
+      setActivityLabel('');
+      setDurationMinutes(60);
+
+      // Non-blocking local performance alert evaluation + OS notification
+      void evaluateAndNotifyLocalAlerts();
     } catch {
       setErrorMessage('An unexpected error occurred while saving. Your draft has been preserved locally.');
     } finally {
@@ -316,7 +408,7 @@ export const LogSessionPage: React.FC = () => {
               Academic Data Entry
             </span>
             <span className="text-border">/</span>
-            <span className="text-xs text-text-muted">PostgreSQL Persistent Storage</span>
+            <span className="text-xs text-text-muted">Local SQLite Storage</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">
             Log Study Session
@@ -479,6 +571,42 @@ export const LogSessionPage: React.FC = () => {
                       : 'Subject is the fundamental unit of academic tracking.'}
                   </p>
                 </div>
+
+                {/* Study Activity / Purpose */}
+                <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
+                  <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                    Study Purpose / Activity *
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {STUDY_ACTIVITIES.map((act) => {
+                      const active = activityType === act.id;
+                      return (
+                        <button
+                          key={act.id}
+                          type="button"
+                          onClick={() => setActivityType(act.id)}
+                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                            active
+                              ? 'bg-primary/25 text-white border-primary shadow-sm'
+                              : 'bg-surface-muted/40 text-text-secondary border-white/10 hover:border-white/25'
+                          }`}
+                        >
+                          {act.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {activityType === 'other' && (
+                    <Input
+                      placeholder="Specify purpose (e.g. Flashcards, Lab prep)"
+                      value={activityLabel}
+                      onChange={(e) => setActivityLabel(e.target.value)}
+                    />
+                  )}
+                  <p className="text-[11px] text-text-muted">
+                    Track video lectures, note-making, revision, or MCQs — all study time counts toward your daily &amp; weekly totals.
+                  </p>
+                </div>
               </CardContent>
             </Card>
 
@@ -608,6 +736,65 @@ export const LogSessionPage: React.FC = () => {
                   placeholder="Key concepts reviewed, formulas practiced, or high-yield difficulty observations..."
                   rows={3}
                 />
+
+                {/* Multi-Activity Queue (Log Videos + Notes + MCQs together) */}
+                <div className="p-3.5 rounded-xl bg-surface-muted/35 border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <p className="text-xs font-semibold text-text-primary">
+                        Combine Multiple Study Activities
+                      </p>
+                      <p className="text-[11px] text-text-muted">
+                        Stage this activity and add another (e.g. Video Lectures + Note Making + MCQs) to save them all together.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleAddToQueue}
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      disabled={isSubmitting || !subject}
+                    >
+                      Add Activity to Queue
+                    </Button>
+                  </div>
+
+                  {queuedActivities.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                      {queuedActivities.map((item) => {
+                        const meta = getActivityMeta(item.activityType, item.activityLabel);
+                        const subjName =
+                          subjects.find((s) => s.id === item.subjectId)?.name ?? 'Subject';
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#011425]/60 border border-white/10 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${meta.badgeClass}`}>
+                                {meta.displayLabel}
+                              </span>
+                              <span className="font-medium text-white truncate">
+                                {subjName}
+                              </span>
+                              <span className="font-numeric text-text-secondary">
+                                · {formatDuration(item.durationMinutes)}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFromQueue(item.id)}
+                              className="text-xs text-rose-300 hover:text-rose-200 px-2 py-1"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </CardContent>
               <CardFooter className="flex items-center justify-between gap-2 flex-wrap">
                 <Button
@@ -641,6 +828,7 @@ export const LogSessionPage: React.FC = () => {
                     disabled={isSubmitting || subjects.length === 0}
                   >
                     Save Study Session
+                    {queuedActivities.length > 0 ? ` (+${queuedActivities.length} Queued)` : ''}
                   </Button>
                 </div>
               </CardFooter>

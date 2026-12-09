@@ -81,6 +81,8 @@ export async function createStudySession(
     const session = await repos.studySessions.create({
       subjectId: input.subjectId,
       examId: input.examId ?? null,
+      activityType: input.activityType ?? 'question_solving',
+      activityLabel: input.activityLabel?.trim() || null,
       studyDate: input.studyDate,
       durationMinutes: Math.round(input.durationMinutes),
       targetQuestions: input.targetQuestions ?? null,

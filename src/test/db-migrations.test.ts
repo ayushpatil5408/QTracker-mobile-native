@@ -20,10 +20,10 @@ describe('SQLite Migrations & Repositories (Phase 2)', () => {
     await db.close();
   });
 
-  it('runs initial migration on fresh database and records schema_version', async () => {
+  it('runs all migrations on fresh database and records schema_version', async () => {
     const version = await runMigrations(db);
-    expect(version).toBe(1);
-    expect(await getCurrentSchemaVersion(db)).toBe(1);
+    expect(version).toBe(2);
+    expect(await getCurrentSchemaVersion(db)).toBe(2);
 
     const tables = await db.query<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
@@ -42,30 +42,30 @@ describe('SQLite Migrations & Repositories (Phase 2)', () => {
   it('is idempotent when runMigrations is called repeatedly', async () => {
     await runMigrations(db);
     const second = await runMigrations(db);
-    expect(second).toBe(1);
+    expect(second).toBe(2);
 
     const rows = await db.query<{ cnt: number }>(
       'SELECT COUNT(*) AS cnt FROM schema_version'
     );
-    expect(rows[0]?.cnt).toBe(1);
+    expect(rows[0]?.cnt).toBe(2);
   });
 
-  it('upgrades from v1 to v2 without losing existing user data', async () => {
+  it('upgrades to v3 without losing existing user data', async () => {
     await runMigrations(db);
     const repos = createSqliteRepositories(db);
     await repos.profile.upsert({ displayName: 'Ayush', timezone: 'Asia/Kolkata' });
     const subject = await repos.subjects.create({ name: 'Physics' });
 
-    const v2Migration: Migration = {
-      version: 2,
-      name: '002_add_subject_notes',
+    const v3Migration: Migration = {
+      version: 3,
+      name: '003_add_subject_notes',
       async up(adapter: DatabaseAdapter) {
         await adapter.execute('ALTER TABLE subjects ADD COLUMN notes TEXT');
       },
     };
 
-    const version = await runMigrations(db, [...MIGRATIONS, v2Migration]);
-    expect(version).toBe(2);
+    const version = await runMigrations(db, [...MIGRATIONS, v3Migration]);
+    expect(version).toBe(3);
 
     const profile = await repos.profile.get();
     expect(profile?.displayName).toBe('Ayush');

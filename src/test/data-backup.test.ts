@@ -137,7 +137,7 @@ describe('Data Safety: Backup, Restore, CSV & Wipe (Phase 5)', () => {
     const csv = await exportStudySessionsCsv();
     const lines = csv.split('\n');
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('study_date,subject,exam,duration_minutes');
-    expect(lines[1]).toContain('2026-12-05,Math,GATE,60,20,15,3,2,"Linear algebra, ""eigenvalues"""');
+    expect(lines[0]).toContain('study_date,subject,exam,activity_type,activity_label,duration_minutes');
+    expect(lines[1]).toContain('2026-12-05,Math,GATE,question_solving,,60,20,15,3,2,"Linear algebra, ""eigenvalues"""');
   });
 });

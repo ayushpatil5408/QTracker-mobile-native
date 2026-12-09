@@ -14,6 +14,15 @@ export interface User {
 
 export type EntityStatus = 'active' | 'archived';
 
+export type StudyActivityType =
+  | 'question_solving'
+  | 'video_lecture'
+  | 'note_making'
+  | 'revision'
+  | 'reading'
+  | 'mock_test'
+  | 'other';
+
 export interface Subject {
   id: string;
   userId: string;
@@ -42,6 +51,8 @@ export interface StudySession {
   userId: string;
   subjectId: string;
   examId: string | null; // NULLABLE: A session is valid without an exam
+  activityType?: StudyActivityType;
+  activityLabel?: string | null;
   studyDate: string; // ISO date string (YYYY-MM-DD)
   durationMinutes: number; // Positive integer
   targetQuestions: number | null;
@@ -175,6 +186,8 @@ export interface UpdateExamInput {
 export interface CreateStudySessionInput {
   subjectId: string;
   examId?: string | null;
+  activityType?: StudyActivityType;
+  activityLabel?: string | null;
   studyDate: string; // YYYY-MM-DD
   durationMinutes: number;
   targetQuestions?: number | null;
@@ -188,6 +201,8 @@ export interface CreateStudySessionInput {
 export interface UpdateStudySessionInput {
   subjectId?: string;
   examId?: string | null;
+  activityType?: StudyActivityType;
+  activityLabel?: string | null;
   studyDate?: string;
   durationMinutes?: number;
   targetQuestions?: number | null;

@@ -16,6 +16,8 @@ export async function saveDraft(
     id,
     subjectId: input.subjectId ?? '',
     examId: input.examId ?? null,
+    activityType: input.activityType ?? 'question_solving',
+    activityLabel: input.activityLabel ?? null,
     studyDate: input.studyDate,
     durationMinutes: Number.isFinite(input.durationMinutes)
       ? Math.max(0, Math.round(input.durationMinutes))

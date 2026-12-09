@@ -96,6 +96,8 @@ export async function exportStudySessionsCsv(): Promise<string> {
     study_date: string;
     subject_name: string | null;
     exam_name: string | null;
+    activity_type: string | null;
+    activity_label: string | null;
     duration_minutes: number;
     target_questions: number | null;
     correct_questions: number | null;
@@ -109,6 +111,8 @@ export async function exportStudySessionsCsv(): Promise<string> {
       ss.study_date,
       s.name AS subject_name,
       e.name AS exam_name,
+      ss.activity_type,
+      ss.activity_label,
       ss.duration_minutes,
       ss.target_questions,
       ss.correct_questions,
@@ -127,6 +131,8 @@ export async function exportStudySessionsCsv(): Promise<string> {
     'study_date',
     'subject',
     'exam',
+    'activity_type',
+    'activity_label',
     'duration_minutes',
     'target_questions',
     'correct_questions',
@@ -144,6 +150,8 @@ export async function exportStudySessionsCsv(): Promise<string> {
         r.study_date,
         r.subject_name ?? '',
         r.exam_name ?? '',
+        r.activity_type ?? 'question_solving',
+        r.activity_label ?? '',
         r.duration_minutes,
         r.target_questions ?? '',
         r.correct_questions ?? '',
@@ -337,14 +345,16 @@ export async function restoreBackup(
     for (const row of data.study_sessions) {
       await db.execute(
         `${verb} INTO study_sessions (
-          id, subject_id, exam_id, study_date, duration_minutes,
+          id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
           target_questions, correct_questions, wrong_questions, skipped_questions,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           String(row.id),
           String(row.subject_id),
           row.exam_id != null ? String(row.exam_id) : null,
+          String(row.activity_type ?? 'question_solving'),
+          row.activity_label != null ? String(row.activity_label) : null,
           String(row.study_date),
           Number(row.duration_minutes),
           row.target_questions != null ? Number(row.target_questions) : null,
