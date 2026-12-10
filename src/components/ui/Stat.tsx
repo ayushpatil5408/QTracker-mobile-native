@@ -27,60 +27,68 @@ export const Stat: React.FC<StatProps> = ({
   return (
     <div
       className={cn(
-        'p-5 rounded-2xl clay-glass-card flex flex-col justify-between gap-3.5',
-        'hover:border-primary/60 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group',
+        'p-5 rounded-card surface-card surface-interactive flex flex-col justify-between gap-3.5 relative overflow-hidden group',
         className
       )}
     >
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
+        <span className="label-micro text-ink-muted-aa">
           {label}
         </span>
         {icon && (
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] border border-white/15 flex items-center justify-center text-white group-hover:scale-110 transition-transform shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)]">
+          <div className="w-9 h-9 rounded-control bg-surface-2 border border-line flex items-center justify-center text-ink-secondary">
             {icon}
           </div>
         )}
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1 min-w-0">
         <div
+          title={
+            typeof value === 'string' || typeof value === 'number'
+              ? String(value)
+              : undefined
+          }
           className={cn(
-            'font-numeric text-3xl sm:text-4xl font-extrabold tracking-tight text-white tabular-nums',
-            isEmpty && 'text-text-muted/60'
+            'font-dot text-[clamp(1.375rem,2.4vw,2rem)] leading-tight tracking-tight text-ink num truncate',
+            isEmpty && 'text-ink-muted-aa'
           )}
         >
           {value}
         </div>
         {subValue && (
-          <p className="text-xs text-text-secondary leading-tight">{subValue}</p>
+          <p
+            title={subValue}
+            className="text-xs text-ink-muted-aa leading-tight truncate"
+          >
+            {subValue}
+          </p>
         )}
       </div>
 
       {trend ? (
-        <div className="pt-2.5 border-t border-white/[0.06] flex items-center gap-1.5 text-xs">
+        <div className="pt-2.5 border-t border-line flex items-center gap-1.5 text-xs">
           {trend.direction === 'up' && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-data-correct/15 border border-data-correct/30 text-data-correct font-mono font-semibold text-[11px]">
               <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{trend.label}</span>
             </span>
           )}
           {trend.direction === 'down' && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold text-[11px] backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-signal/15 border border-signal/35 text-signal-text font-mono font-semibold text-[11px]">
               <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{trend.label}</span>
             </span>
           )}
           {trend.direction === 'neutral' && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-500/15 border border-slate-500/30 text-slate-300 font-semibold text-[11px] backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-surface-2 border border-line text-ink-muted-aa font-mono font-semibold text-[11px]">
               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{trend.label}</span>
             </span>
           )}
         </div>
       ) : (
-        <div className="pt-2.5 border-t border-white/[0.06] text-[11px] text-text-muted/60">
+        <div className="pt-2.5 border-t border-line text-[11px] font-mono text-ink-muted-aa">
           Awaiting session records
         </div>
       )}

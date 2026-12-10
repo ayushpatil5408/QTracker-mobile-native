@@ -31,7 +31,7 @@ export const Logo: React.FC<LogoProps> = ({
       {/* Precision Trajectory Q Mark */}
       <div
         className={cn(
-          'relative rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] border border-white/15 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)] group-hover:border-primary/50 transition-colors duration-fast',
+          'relative rounded-control bg-surface-2 border border-line-strong flex items-center justify-center shrink-0 transition-colors duration-fast',
           iconSizes[size]
         )}
       >
@@ -49,15 +49,15 @@ export const Logo: React.FC<LogoProps> = ({
             r="10"
             stroke="currentColor"
             strokeWidth="2.2"
-            className="text-text-secondary"
+            className="text-ink"
             strokeDasharray="50 12"
           />
           {/* Central target focal pip */}
-          <circle cx="15" cy="15" r="2.5" fill="#5C7C89" />
+          <circle cx="15" cy="15" r="2.5" fill="#D71921" />
           {/* Angular tracking trajectory ray (forming the Q leg) */}
           <path
             d="M17 17L25 25"
-            stroke="#5C7C89"
+            stroke="#D71921"
             strokeWidth="2.5"
             strokeLinecap="round"
           />
@@ -67,7 +67,7 @@ export const Logo: React.FC<LogoProps> = ({
             stroke="currentColor"
             strokeWidth="1.8"
             strokeLinecap="round"
-            className="text-text-muted"
+            className="text-ink-muted-aa"
           />
         </svg>
       </div>
@@ -77,16 +77,16 @@ export const Logo: React.FC<LogoProps> = ({
           <div className="flex items-center gap-1.5">
             <span
               className={cn(
-                'font-bold tracking-tight text-text-primary leading-none',
+                'font-bold tracking-tight text-ink leading-none',
                 textSizes[size]
               )}
             >
               QTracker
             </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+            <span className="signal-dot" />
           </div>
           {showTagline && (
-            <span className="text-[10px] font-medium uppercase tracking-wider text-text-muted mt-0.5">
+            <span className="label-micro text-ink-muted-aa mt-0.5">
               Academic Intelligence
             </span>
           )}

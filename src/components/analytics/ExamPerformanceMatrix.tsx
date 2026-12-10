@@ -26,7 +26,7 @@ export const ExamPerformanceMatrix: React.FC<ExamPerformanceMatrixProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border/80 text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+            <tr className="border-b border-line label-micro text-ink-muted-aa">
               <th className="py-2.5 px-3">Exam Stream</th>
               <th className="py-2.5 px-3">Effort Share</th>
               <th className="py-2.5 px-3">Study Time</th>
@@ -35,13 +35,13 @@ export const ExamPerformanceMatrix: React.FC<ExamPerformanceMatrixProps> = ({
               <th className="py-2.5 px-3 text-right">Accuracy</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60">
+          <tbody className="divide-y divide-line">
             {exams.map((ex) => (
               <tr
                 key={ex.examId ?? 'NO_EXAM'}
-                className="hover:bg-surface-elevated/40 transition-colors duration-fast"
+                className="hover:bg-surface-2/60 transition-colors duration-fast"
               >
-                <td className="py-3 px-3 font-medium text-text-primary">
+                <td className="py-3 px-3 font-medium text-ink">
                   <div className="flex items-center gap-2">
                     <span>{ex.examName}</span>
                     {ex.examId === null && (
@@ -54,36 +54,34 @@ export const ExamPerformanceMatrix: React.FC<ExamPerformanceMatrixProps> = ({
 
                 <td className="py-3 px-3 w-36">
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                    <div className="flex justify-between text-[10px] font-mono text-ink-muted-aa">
                       <span>{ex.effortSharePercent}%</span>
                     </div>
-                    <div className="h-2 w-full bg-[#011425]/80 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-[inset_0_1px_2px_rgba(1,20,37,0.8)]">
+                    <div className="h-2 w-full bg-canvas rounded-pill overflow-hidden p-0.5 border border-line">
                       <div
                         style={{ width: `${ex.effortSharePercent}%` }}
                         className={cn(
-                          'h-full rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]',
-                          ex.examId === null
-                            ? 'bg-slate-400'
-                            : 'bg-gradient-to-r from-[#1F4959] to-[#5C7C89]'
+                          'h-full rounded-pill',
+                          ex.examId === null ? 'bg-ink-muted-aa' : 'bg-ink'
                         )}
                       />
                     </div>
                   </div>
                 </td>
 
-                <td className="py-3 px-3 font-mono font-medium text-emerald-400">
+                <td className="py-3 px-3 font-mono font-medium text-data-correct">
                   {formatDuration(ex.studyMinutes)}
                 </td>
 
-                <td className="py-3 px-3 font-mono text-text-secondary">
+                <td className="py-3 px-3 font-mono text-ink-secondary">
                   {ex.sessionCount}
                 </td>
 
-                <td className="py-3 px-3 font-mono text-text-secondary">
+                <td className="py-3 px-3 font-mono text-ink-secondary">
                   {ex.attempted > 0 ? (
                     <span>{ex.attempted}</span>
                   ) : (
-                    <span className="text-text-muted">Time Only</span>
+                    <span className="text-ink-muted-aa">Time Only</span>
                   )}
                 </td>
 

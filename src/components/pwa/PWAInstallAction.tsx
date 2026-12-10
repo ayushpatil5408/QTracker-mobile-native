@@ -19,7 +19,7 @@ export const PWAInstallAction: React.FC<PWAInstallActionProps> = ({ className = 
     <div
       role="region"
       aria-label="Install application"
-      className={`flex items-center gap-1.5 px-2 py-1 bg-surface-elevated/80 border border-border/80 rounded-md text-xs shadow-sm transition-all duration-fast ${className}`}
+      className={`flex items-center gap-1.5 px-2 py-1 bg-surface-elevated/80 border border-border/80 rounded-md text-xs shadow-sm transition-colors duration-fast ${className}`}
     >
       <button
         type="button"

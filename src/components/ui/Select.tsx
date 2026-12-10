@@ -39,7 +39,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-xs font-medium text-text-secondary select-none"
+            className="block label-micro text-ink-muted-aa select-none"
           >
             {label}
           </label>
@@ -52,12 +52,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={Boolean(errorMessage)}
             aria-describedby={errorMessage ? errorId : helperText ? helperId : undefined}
             className={cn(
-              'w-full appearance-none bg-surface-elevated/70 border rounded-md text-sm text-text-primary transition-colors duration-fast px-3 py-2 pr-9',
-              'focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent',
+              'w-full appearance-none bg-surface-2 border rounded-control text-base sm:text-sm pointer-coarse:text-base text-ink transition-colors duration-fast px-3.5 py-2.5 pr-9 min-h-[44px]',
+              'focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus:border-line-strong',
               'disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
               errorMessage
-                ? 'border-danger focus:ring-danger'
-                : 'border-border hover:border-border-strong',
+                ? 'border-signal focus:border-signal'
+                : 'border-line hover:border-line-strong',
               className
             )}
             {...props}
@@ -68,23 +68,23 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                     key={opt.value}
                     value={opt.value}
                     disabled={opt.disabled}
-                    className="bg-surface text-text-primary"
+                    className="bg-surface-2 text-ink"
                   >
                     {opt.label}
                   </option>
                 ))
               : children}
           </select>
-          <div className="absolute right-3 flex items-center pointer-events-none text-text-muted">
+          <div className="absolute right-3 flex items-center pointer-events-none text-ink-muted-aa">
             <ChevronDown className="w-4 h-4" />
           </div>
         </div>
         {errorMessage ? (
-          <p id={errorId} className="text-xs text-danger font-medium">
+          <p id={errorId} className="text-xs text-signal-text font-medium">
             {errorMessage}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-text-muted">
+          <p id={helperId} className="text-xs text-ink-muted-aa">
             {helperText}
           </p>
         ) : null}

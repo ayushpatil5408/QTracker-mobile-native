@@ -4,6 +4,7 @@ import { setDatabaseForTesting, resetDatabaseForTesting } from '@/db';
 import { clearRepositoryCache } from '@/data/repositories';
 import { createSubject, createStudySession, listStudySessions } from '@/services';
 import { buildActivityBreakdown, getActivityMeta } from '@/lib/activityBreakdown';
+import { sessionHasActivityPurpose } from '@/lib/activityBlocks';
 
 describe('Study Purpose / Activity Type & Combined Breakdown', () => {
   beforeEach(async () => {
@@ -61,5 +62,54 @@ describe('Study Purpose / Activity Type & Combined Breakdown', () => {
   it('returns custom label when activityType is other', () => {
     const meta = getActivityMeta('other', 'Flashcards');
     expect(meta.displayLabel).toBe('Flashcards');
+  });
+
+  it('splits mixed multi-block sessions across purposes, includes custom, sums shares to 100%, and filters by block purpose', async () => {
+    const sub = await createSubject({ name: 'Chemistry' });
+
+    const mixed = await createStudySession({
+      subjectId: sub.data!.id,
+      studyDate: '2026-12-10',
+      durationMinutes: 105,
+      activityBlocks: [
+        { id: 'b1', purpose: 'video', minutes: 60 },
+        { id: 'b2', purpose: 'mcq', minutes: 45 },
+      ],
+      targetQuestions: 30,
+      correctQuestions: 25,
+      wrongQuestions: 5,
+    });
+    expect(mixed.error).toBeNull();
+
+    const customSess = await createStudySession({
+      subjectId: sub.data!.id,
+      studyDate: '2026-12-10',
+      durationMinutes: 95,
+      activityBlocks: [
+        { id: 'b3', purpose: 'custom', customLabel: 'Diagrams', minutes: 95 },
+      ],
+    });
+    expect(customSess.error).toBeNull();
+
+    const sessions = (await listStudySessions()).data ?? [];
+    const breakdown = buildActivityBreakdown(sessions);
+
+    expect(breakdown).toHaveLength(3);
+    const byPurpose = new Map(breakdown.map((b) => [b.purpose, b]));
+
+    expect(byPurpose.get('video')?.totalMinutes).toBe(60);
+    expect(byPurpose.get('video')?.sessionCount).toBe(1);
+    expect(byPurpose.get('mcq')?.totalMinutes).toBe(45);
+    expect(byPurpose.get('mcq')?.sessionCount).toBe(1);
+    expect(byPurpose.get('custom')?.totalMinutes).toBe(95);
+    expect(byPurpose.get('custom')?.sessionCount).toBe(1);
+
+    const totalShare = breakdown.reduce((acc, b) => acc + b.sharePercent, 0);
+    expect(totalShare).toBeCloseTo(100, 1);
+
+    const mixedSession = sessions.find((s) => s.id === mixed.data!.id)!;
+    expect(sessionHasActivityPurpose(mixedSession, 'video')).toBe(true);
+    expect(sessionHasActivityPurpose(mixedSession, 'mcq')).toBe(true);
+    expect(sessionHasActivityPurpose(mixedSession, 'notes')).toBe(false);
   });
 });

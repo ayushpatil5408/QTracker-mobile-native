@@ -55,7 +55,7 @@ export const StudyTimeTrendChart: React.FC<StudyTimeTrendChartProps> = ({
   const hoveredPoint = hoveredIndex !== null ? points[hoveredIndex] : null;
 
   return (
-    <div className={cn('relative w-full select-none', className)}>
+    <div className={cn('relative w-full select-none chart-reveal', className)}>
       <svg
         viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
         className="w-full h-auto overflow-visible font-mono"
@@ -66,7 +66,7 @@ export const StudyTimeTrendChart: React.FC<StudyTimeTrendChartProps> = ({
         {yTicks.map((tick) => {
           const y = getY(tick);
           return (
-            <g key={tick} className="text-[10px] text-text-muted/60">
+            <g key={tick} className="text-[10px] text-ink-muted-aa">
               <line
                 x1={paddingLeft}
                 y1={y}
@@ -80,7 +80,7 @@ export const StudyTimeTrendChart: React.FC<StudyTimeTrendChartProps> = ({
                 x={paddingLeft - 8}
                 y={y + 3}
                 textAnchor="end"
-                className="fill-text-muted text-[10px]"
+                className="fill-ink-muted-aa text-[10px]"
               >
                 {tick === 0 ? '0m' : formatDuration(tick)}
               </text>
@@ -115,8 +115,8 @@ export const StudyTimeTrendChart: React.FC<StudyTimeTrendChartProps> = ({
                   height={barHeight}
                   rx={3}
                   className={cn(
-                    'transition-all duration-fast cursor-pointer',
-                    isHovered ? 'fill-primary-hover opacity-100' : 'fill-primary opacity-80'
+                    'transition-colors duration-fast cursor-pointer',
+                    isHovered ? 'fill-signal opacity-100' : 'fill-ink opacity-85'
                   )}
                   onMouseEnter={() => setHoveredIndex(idx)}
                   onMouseLeave={() => setHoveredIndex(null)}
@@ -127,7 +127,7 @@ export const StudyTimeTrendChart: React.FC<StudyTimeTrendChartProps> = ({
                   cx={xCenter}
                   cy={paddingTop + chartHeight}
                   r={2}
-                  className="fill-text-muted/40 cursor-pointer"
+                  className="fill-ink-muted-aa/40 cursor-pointer"
                   onMouseEnter={() => setHoveredIndex(idx)}
                   onMouseLeave={() => setHoveredIndex(null)}
                 />

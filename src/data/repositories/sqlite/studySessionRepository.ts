@@ -7,8 +7,13 @@ import type {
   CreateStudySessionInput,
   UpdateStudySessionInput,
   StudyActivityType,
+  ActivityBlock,
 } from '@/types';
 import { generateUuid } from '@/lib/uuid';
+import {
+  legacyToBlocks,
+  parseActivityBlocksJson,
+} from '@/lib/activityBlocks';
 import {
   LOCAL_USER_ID,
   type ListSessionsOptions,
@@ -21,6 +26,7 @@ interface StudySessionJoinedRow {
   exam_id: string | null;
   activity_type: StudyActivityType | null;
   activity_label: string | null;
+  activity_blocks: string | null;
   study_date: string;
   duration_minutes: number;
   target_questions: number | null;
@@ -40,6 +46,23 @@ interface StudySessionJoinedRow {
 function mapSessionWithRelations(
   row: StudySessionJoinedRow
 ): StudySessionWithRelations {
+  const parsedBlocks = parseActivityBlocksJson(row.activity_blocks);
+  const hasCounts =
+    row.target_questions != null ||
+    row.correct_questions != null ||
+    row.wrong_questions != null ||
+    row.skipped_questions != null;
+  const activityBlocks: ActivityBlock[] =
+    parsedBlocks && parsedBlocks.length > 0
+      ? parsedBlocks
+      : legacyToBlocks({
+          durationMinutes: row.duration_minutes,
+          activityType: row.activity_type,
+          activityLabel: row.activity_label,
+          hasQuestionCounts: hasCounts,
+          blockId: `fallback-${row.id}`,
+        });
+
   return {
     id: row.id,
     userId: LOCAL_USER_ID,
@@ -47,6 +70,7 @@ function mapSessionWithRelations(
     examId: row.exam_id,
     activityType: row.activity_type ?? 'question_solving',
     activityLabel: row.activity_label ?? null,
+    activityBlocks,
     studyDate: row.study_date,
     durationMinutes: row.duration_minutes,
     targetQuestions: row.target_questions,
@@ -116,6 +140,7 @@ const BASE_SELECT = `
     ss.exam_id,
     ss.activity_type,
     ss.activity_label,
+    ss.activity_blocks,
     ss.study_date,
     ss.duration_minutes,
     ss.target_questions,
@@ -167,18 +192,24 @@ export class SqliteStudySessionRepository implements StudySessionRepository {
     const id = generateUuid();
     const now = new Date().toISOString();
 
+    const blocksJson =
+      input.activityBlocks && input.activityBlocks.length > 0
+        ? JSON.stringify(input.activityBlocks)
+        : null;
+
     await this.db.execute(
       `INSERT INTO study_sessions (
-        id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
+        id, subject_id, exam_id, activity_type, activity_label, activity_blocks, study_date, duration_minutes,
         target_questions, correct_questions, wrong_questions, skipped_questions,
         notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         input.subjectId,
         input.examId ?? null,
         input.activityType ?? 'question_solving',
         input.activityLabel ?? null,
+        blocksJson,
         input.studyDate,
         input.durationMinutes,
         input.targetQuestions ?? null,
@@ -215,6 +246,10 @@ export class SqliteStudySessionRepository implements StudySessionRepository {
     if (input.activityLabel !== undefined) {
       sets.push('activity_label = ?');
       params.push(input.activityLabel);
+    }
+    if (input.activityBlocks !== undefined) {
+      sets.push('activity_blocks = ?');
+      params.push(JSON.stringify(input.activityBlocks));
     }
     if (input.studyDate !== undefined) {
       sets.push('study_date = ?');

@@ -8,19 +8,18 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = 'default', children, ...props }, ref) => {
     const variants = {
-      default: 'clay-glass-card',
-      elevated: 'clay-glass-panel',
-      glass: 'clay-glass-card',
-      subtle: 'bg-surface-muted/60 backdrop-blur-md border border-white/[0.08] shadow-xs',
-      interactive:
-        'clay-glass-card hover:border-primary/50 hover:bg-surface-elevated/75 transition-all duration-standard cursor-pointer hover:shadow-lg hover:-translate-y-0.5',
+      default: 'surface-card',
+      elevated: 'surface-panel',
+      glass: 'surface-card',
+      subtle: 'bg-surface-2/80 border border-line-subtle',
+      interactive: 'surface-card surface-interactive cursor-pointer',
       ghost: 'bg-transparent border border-transparent',
     };
 
     return (
       <div
         ref={ref}
-        className={cn('rounded-2xl overflow-hidden', variants[variant], className)}
+        className={cn('rounded-card overflow-hidden', variants[variant], className)}
         {...props}
       >
         {children}
@@ -38,7 +37,7 @@ export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   return (
     <div
       className={cn(
-        'px-5 py-4 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+        'px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3',
         className
       )}
       {...props}
@@ -55,7 +54,7 @@ export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
 }) => {
   return (
     <h3
-      className={cn('text-sm font-semibold text-text-primary tracking-tight', className)}
+      className={cn('text-sm font-semibold text-ink tracking-tight', className)}
       {...props}
     >
       {children}
@@ -70,7 +69,7 @@ export const CardDescription: React.FC<React.HTMLAttributes<HTMLParagraphElement
 }) => {
   return (
     <p
-      className={cn('text-xs text-text-muted mt-0.5 leading-relaxed', className)}
+      className={cn('text-xs text-ink-muted-aa mt-0.5 leading-relaxed', className)}
       {...props}
     >
       {children}
@@ -98,7 +97,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   return (
     <div
       className={cn(
-        'px-5 py-3 border-t border-border/60 bg-surface-muted/20 flex items-center justify-between gap-2',
+        'px-5 py-3 border-t border-line bg-surface-2/40 flex items-center justify-between gap-2',
         className
       )}
       {...props}

@@ -29,14 +29,28 @@ import { triggerSuccessHaptic } from '@/lib/haptics';
 import { DraftRecoveryBanner } from '@/components/sessions/DraftRecoveryBanner';
 import { DraftStatusIndicator } from '@/components/sessions/DraftStatusIndicator';
 import {
-  STUDY_ACTIVITIES,
-  getActivityMeta,
-} from '@/lib/activityBreakdown';
+  ACTIVITY_PURPOSES,
+  getPurposeOption,
+} from '@/components/sessions/activityPurposeOptions';
+import {
+  MAX_ACTIVITY_BLOCKS,
+  MAX_CUSTOM_LABEL_LENGTH,
+  getMcqBlockMinutes,
+  hasAnyQuestionCounts,
+  hasMcqBlock,
+  legacyToBlocks,
+  normalizeActivityBlocks,
+  sumBlockMinutes,
+  syncLegacyActivityFromBlocks,
+  validateActivityBlocks,
+} from '@/lib/activityBlocks';
+import { generateUuid } from '@/lib/uuid';
 import type {
+  ActivityBlock,
+  ActivityPurpose,
   Subject,
   Exam,
   StudySessionDraft,
-  StudyActivityType,
 } from '@/types';
 import {
   CheckCircle2,
@@ -50,7 +64,15 @@ import {
   Plus,
   ArrowRight,
   Save,
+  Trash2,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const createDefaultBlock = (minutes = 60): ActivityBlock => ({
+  id: generateUuid(),
+  purpose: 'mcq',
+  minutes,
+});
 
 export const LogSessionPage: React.FC = () => {
   const { user } = useAuth();
@@ -71,45 +93,51 @@ export const LogSessionPage: React.FC = () => {
     () => new Date().toISOString().split('T')[0] ?? ''
   );
   const [subject, setSubject] = useState<string>('');
-  const [exam, setExam] = useState<string>('none'); // Exam is strictly optional
-  const [activityType, setActivityType] = useState<StudyActivityType>('question_solving');
-  const [activityLabel, setActivityLabel] = useState<string>('');
-  const [durationMinutes, setDurationMinutes] = useState<number | ''>(60);
+  const [exam, setExam] = useState<string>('none');
+  const [activityBlocks, setActivityBlocks] = useState<ActivityBlock[]>(() => [
+    createDefaultBlock(60),
+  ]);
   const [targetQuestions, setTargetQuestions] = useState<number | ''>('');
   const [correctQuestions, setCorrectQuestions] = useState<number | ''>('');
   const [wrongQuestions, setWrongQuestions] = useState<number | ''>('');
   const [skippedQuestions, setSkippedQuestions] = useState<number | ''>('');
   const [notes, setNotes] = useState<string>('');
 
-  // Multi-activity queue so users can log e.g. Video Lectures + Note Making + MCQs together
-  interface QueuedActivity {
-    id: string;
-    subjectId: string;
-    examId: string | null;
-    activityType: StudyActivityType;
-    activityLabel: string | null;
-    durationMinutes: number;
-    targetQuestions: number | null;
-    correctQuestions: number | null;
-    wrongQuestions: number | null;
-    skippedQuestions: number | null;
-    notes: string | null;
-  }
-  const [queuedActivities, setQueuedActivities] = useState<QueuedActivity[]>([]);
-
   // Submission feedback
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSavedFeedback, setIsSavedFeedback] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const totalMinutes = useMemo(
+    () => sumBlockMinutes(activityBlocks),
+    [activityBlocks]
+  );
+  const mcqMinutes = useMemo(
+    () => getMcqBlockMinutes(activityBlocks),
+    [activityBlocks]
+  );
+  const hasMcq = useMemo(
+    () => hasMcqBlock(activityBlocks),
+    [activityBlocks]
+  );
 
   // Draft Restoration Callback
   const handleRestoreDraft = useCallback((draft: StudySessionDraft) => {
     setStudyDate(draft.studyDate);
     setSubject(draft.subjectId);
     setExam(draft.examId ?? 'none');
-    setActivityType(draft.activityType ?? 'question_solving');
-    setActivityLabel(draft.activityLabel ?? '');
-    setDurationMinutes(draft.durationMinutes);
+    if (draft.activityBlocks && draft.activityBlocks.length > 0) {
+      setActivityBlocks(draft.activityBlocks);
+    } else {
+      setActivityBlocks(
+        legacyToBlocks({
+          durationMinutes: draft.durationMinutes || 60,
+          activityType: draft.activityType,
+          activityLabel: draft.activityLabel,
+          hasQuestionCounts: hasAnyQuestionCounts(draft),
+        })
+      );
+    }
     setTargetQuestions(draft.targetQuestions ?? '');
     setCorrectQuestions(draft.correctQuestions ?? '');
     setWrongQuestions(draft.wrongQuestions ?? '');
@@ -136,7 +164,8 @@ export const LogSessionPage: React.FC = () => {
       studyDate,
       subjectId: subject,
       examId: exam === 'none' ? null : exam,
-      durationMinutes,
+      activityBlocks,
+      durationMinutes: totalMinutes,
       targetQuestions,
       correctQuestions,
       wrongQuestions,
@@ -151,7 +180,6 @@ export const LogSessionPage: React.FC = () => {
     return subjects.find((s) => s.id === availableDraft.subjectId)?.name;
   }, [availableDraft, subjects]);
 
-  // Load active subjects and exams from real database service
   const loadEntities = useCallback(async () => {
     setIsLoadingLists(true);
     try {
@@ -166,7 +194,11 @@ export const LogSessionPage: React.FC = () => {
         if (firstSubject && !subject) {
           setSubject(firstSubject.id);
         }
-      } else if (subjectsRes.error && (subjectsRes.error.includes('Database tables') || subjectsRes.error.includes('schema cache'))) {
+      } else if (
+        subjectsRes.error &&
+        (subjectsRes.error.includes('Database tables') ||
+          subjectsRes.error.includes('schema cache'))
+      ) {
         setErrorMessage(subjectsRes.error);
       }
       if (examsRes.data) {
@@ -181,28 +213,107 @@ export const LogSessionPage: React.FC = () => {
     loadEntities();
   }, [loadEntities]);
 
-  // Live calculation using pure metrics engine from src/lib/metrics.ts
+  // Live calculation using pure metrics engine from src/lib/metrics.ts (MCQ-only)
   const liveMetrics = useMemo(() => {
+    if (!hasMcq) {
+      return {
+        attempted: 0,
+        questionOutcomeTotal: 0,
+        accuracy: null,
+        attemptRate: null,
+        targetCompletion: null,
+        correctRate: null,
+        wrongRate: null,
+        skipRate: null,
+        questionsPerHour: null,
+        correctQuestionsPerHour: null,
+      };
+    }
     return computeMetrics({
       correct: typeof correctQuestions === 'number' ? correctQuestions : 0,
       wrong: typeof wrongQuestions === 'number' ? wrongQuestions : 0,
       skipped: typeof skippedQuestions === 'number' ? skippedQuestions : 0,
       target: typeof targetQuestions === 'number' ? targetQuestions : null,
-      durationMinutes: typeof durationMinutes === 'number' ? durationMinutes : 0,
+      durationMinutes: mcqMinutes,
     });
   }, [
+    hasMcq,
     correctQuestions,
     wrongQuestions,
     skippedQuestions,
     targetQuestions,
-    durationMinutes,
+    mcqMinutes,
   ]);
+
+  // Segmented preview bar items grouped by purpose
+  const previewSegments = useMemo(() => {
+    if (totalMinutes <= 0) return [];
+    const totals = new Map<ActivityPurpose, number>();
+    for (const b of activityBlocks) {
+      const mins = Math.max(0, Math.round(b.minutes));
+      if (mins > 0) {
+        totals.set(b.purpose, (totals.get(b.purpose) ?? 0) + mins);
+      }
+    }
+    return ACTIVITY_PURPOSES.filter((p) => (totals.get(p.id) ?? 0) > 0).map((p) => {
+      const mins = totals.get(p.id)!;
+      return {
+        ...p,
+        minutes: mins,
+        percent: Math.round((mins / totalMinutes) * 100),
+      };
+    });
+  }, [activityBlocks, totalMinutes]);
+
+  const updateBlock = (
+    id: string,
+    patch: Partial<Pick<ActivityBlock, 'purpose' | 'minutes' | 'customLabel'>>
+  ) => {
+    setActivityBlocks((prev) =>
+      prev.map((block) => {
+        if (block.id !== id) return block;
+        const nextPurpose = patch.purpose ?? block.purpose;
+        return {
+          ...block,
+          ...patch,
+          purpose: nextPurpose,
+          customLabel:
+            nextPurpose === 'custom'
+              ? (patch.customLabel ?? block.customLabel ?? '')
+              : undefined,
+        };
+      })
+    );
+  };
+
+  const adjustBlockMinutes = (id: string, delta: number) => {
+    setActivityBlocks((prev) =>
+      prev.map((block) => {
+        if (block.id !== id) return block;
+        const next = Math.max(1, Math.min(1440, Math.round(block.minutes) + delta));
+        return { ...block, minutes: next };
+      })
+    );
+  };
+
+  const handleAddBlock = () => {
+    if (activityBlocks.length >= MAX_ACTIVITY_BLOCKS) return;
+    setActivityBlocks((prev) => [
+      ...prev,
+      { id: generateUuid(), purpose: 'video', minutes: 30 },
+    ]);
+  };
+
+  const handleRemoveBlock = (id: string) => {
+    if (activityBlocks.length <= 1) return;
+    setActivityBlocks((prev) => prev.filter((b) => b.id !== id));
+  };
 
   const handleReset = async () => {
     if (activeDraftId) {
       await discardAvailableDraft();
     }
-    setDurationMinutes(60);
+    setActivityBlocks([createDefaultBlock(60)]);
     setTargetQuestions('');
     setCorrectQuestions('');
     setWrongQuestions('');
@@ -257,46 +368,6 @@ export const LogSessionPage: React.FC = () => {
     }
   };
 
-  const handleAddToQueue = () => {
-    setErrorMessage(null);
-    setIsSavedFeedback(false);
-    if (!subject) {
-      setErrorMessage('Please select a subject before adding an activity.');
-      return;
-    }
-    if (typeof durationMinutes !== 'number' || durationMinutes <= 0) {
-      setErrorMessage('Duration must be greater than zero minutes.');
-      return;
-    }
-
-    const entry: QueuedActivity = {
-      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      subjectId: subject,
-      examId: exam === 'none' ? null : exam,
-      activityType,
-      activityLabel:
-        activityType === 'other' ? activityLabel.trim() || null : null,
-      durationMinutes: Number(durationMinutes),
-      targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
-      correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
-      wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
-      skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-      notes: notes.trim() || null,
-    };
-
-    setQueuedActivities((prev) => [...prev, entry]);
-    setTargetQuestions('');
-    setCorrectQuestions('');
-    setWrongQuestions('');
-    setSkippedQuestions('');
-    setNotes('');
-    setDurationMinutes(45);
-  };
-
-  const handleRemoveFromQueue = (id: string) => {
-    setQueuedActivities((prev) => prev.filter((item) => item.id !== id));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -307,77 +378,73 @@ export const LogSessionPage: React.FC = () => {
       return;
     }
 
-    const hasCurrentEntry =
-      Boolean(subject) && typeof durationMinutes === 'number' && durationMinutes > 0;
-
-    if (queuedActivities.length === 0 && !subject) {
+    if (!subject) {
       setErrorMessage('Please select or create a subject before saving.');
       return;
     }
 
-    if (queuedActivities.length === 0 && (typeof durationMinutes !== 'number' || durationMinutes <= 0)) {
-      setErrorMessage('Duration must be greater than zero minutes.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const entriesToSave: QueuedActivity[] = [...queuedActivities];
-      if (hasCurrentEntry) {
-        entriesToSave.push({
-          id: 'current',
-          subjectId: subject,
-          examId: exam === 'none' ? null : exam,
-          activityType,
-          activityLabel:
-            activityType === 'other' ? activityLabel.trim() || null : null,
-          durationMinutes: Number(durationMinutes),
+    const questionCounts = hasMcq
+      ? {
           targetQuestions: typeof targetQuestions === 'number' ? targetQuestions : null,
           correctQuestions: typeof correctQuestions === 'number' ? correctQuestions : null,
           wrongQuestions: typeof wrongQuestions === 'number' ? wrongQuestions : null,
           skippedQuestions: typeof skippedQuestions === 'number' ? skippedQuestions : null,
-          notes: notes.trim() || null,
-        });
-      }
-
-      for (const entry of entriesToSave) {
-        const result = await createStudySession({
-          subjectId: entry.subjectId,
-          examId: entry.examId,
-          activityType: entry.activityType,
-          activityLabel: entry.activityLabel,
-          studyDate,
-          durationMinutes: entry.durationMinutes,
-          targetQuestions: entry.targetQuestions,
-          correctQuestions: entry.correctQuestions,
-          wrongQuestions: entry.wrongQuestions,
-          skippedQuestions: entry.skippedQuestions,
-          notes: entry.notes,
-        });
-
-        if (result.error) {
-          setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
-          return;
         }
+      : {
+          targetQuestions: null,
+          correctQuestions: null,
+          wrongQuestions: null,
+          skippedQuestions: null,
+        };
+
+    const normalizedBlocks = normalizeActivityBlocks(activityBlocks);
+    const blockError = validateActivityBlocks(normalizedBlocks, questionCounts);
+    if (blockError) {
+      setErrorMessage(blockError);
+      return;
+    }
+
+    const synced = syncLegacyActivityFromBlocks(normalizedBlocks);
+    const durationSum = sumBlockMinutes(normalizedBlocks);
+
+    setIsSubmitting(true);
+
+    try {
+      const result = await createStudySession({
+        subjectId: subject,
+        examId: exam === 'none' ? null : exam,
+        activityType: synced.activityType,
+        activityLabel: synced.activityLabel,
+        activityBlocks: normalizedBlocks,
+        studyDate,
+        durationMinutes: durationSum,
+        targetQuestions: questionCounts.targetQuestions,
+        correctQuestions: questionCounts.correctQuestions,
+        wrongQuestions: questionCounts.wrongQuestions,
+        skippedQuestions: questionCounts.skippedQuestions,
+        notes: notes.trim() || null,
+      });
+
+      if (result.error) {
+        setErrorMessage(`${result.error}. Your draft is safely preserved on this device.`);
+        return;
       }
 
       setIsSavedFeedback(true);
       void triggerSuccessHaptic();
       await clearActiveDraft();
-      setQueuedActivities([]);
+      setActivityBlocks([createDefaultBlock(60)]);
       setTargetQuestions('');
       setCorrectQuestions('');
       setWrongQuestions('');
       setSkippedQuestions('');
       setNotes('');
-      setActivityLabel('');
-      setDurationMinutes(60);
 
-      // Non-blocking local performance alert evaluation + OS notification
       void evaluateAndNotifyLocalAlerts();
     } catch {
-      setErrorMessage('An unexpected error occurred while saving. Your draft has been preserved locally.');
+      setErrorMessage(
+        'An unexpected error occurred while saving. Your draft has been preserved locally.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -399,23 +466,21 @@ export const LogSessionPage: React.FC = () => {
   }, [exams]);
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-standard">
+    <div className="space-y-6 max-w-4xl mx-auto">
       {/* Header */}
-      <header className="pb-4 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <header className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Academic Data Entry
-            </span>
-            <span className="text-border">/</span>
-            <span className="text-xs text-text-muted">Local SQLite Storage</span>
+            <span className="label-micro text-ink-muted-aa">Academic Data Entry</span>
+            <span className="text-ink-muted-aa">/</span>
+            <span className="text-xs font-mono text-ink-muted-aa">Local SQLite Storage</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             Log Study Session
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            Record your real academic effort. Required parameters establish study duration;
-            optional question counts power accuracy and velocity analytics.
+          <p className="text-xs sm:text-sm text-ink-muted-aa leading-relaxed">
+            Record your real academic effort across MCQ practice, video lectures,
+            note making, and revision. Question outcomes power accuracy and velocity.
           </p>
         </div>
         <div className="shrink-0 self-start sm:self-center">
@@ -430,7 +495,7 @@ export const LogSessionPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Draft Recovery Banner if unfinished draft exists */}
+      {/* Draft Recovery Banner */}
       {availableDraft && (
         <DraftRecoveryBanner
           draft={availableDraft}
@@ -446,12 +511,12 @@ export const LogSessionPage: React.FC = () => {
         <div
           role="alert"
           aria-live="assertive"
-          className="p-4 rounded-lg bg-danger/10 border border-danger/30 text-rose-400 text-xs sm:text-sm flex items-start gap-3 animate-in fade-in"
+          className="p-4 rounded-card bg-signal/15 border border-signal/35 text-signal-text text-xs sm:text-sm flex items-start gap-3"
         >
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="space-y-1 flex-1">
             <span className="font-semibold block">Failed to Save Session</span>
-            <span className="text-rose-400/90">{errorMessage}</span>
+            <span>{errorMessage}</span>
           </div>
         </div>
       )}
@@ -461,7 +526,7 @@ export const LogSessionPage: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="p-4 rounded-lg bg-success/10 border border-success/30 text-emerald-400 text-xs sm:text-sm flex items-start justify-between gap-3 animate-in fade-in"
+          className="p-4 rounded-card bg-data-correct/15 border border-data-correct/35 text-data-correct text-xs sm:text-sm flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
@@ -469,14 +534,14 @@ export const LogSessionPage: React.FC = () => {
               <span className="font-semibold block">
                 Session Successfully Saved to Database
               </span>
-              <span className="text-emerald-400/80">
-                Your study record has been persisted with row-level security.
+              <span className="text-ink-secondary text-xs">
+                Your multi-purpose study record has been saved locally.
               </span>
             </div>
           </div>
           <Link
             to={ROUTES.HISTORY}
-            className="shrink-0 flex items-center gap-1 font-semibold hover:underline text-xs bg-success/20 px-3 py-1.5 rounded-md"
+            className="shrink-0 flex items-center gap-1 font-semibold hover:underline text-xs bg-surface-2 border border-line px-3 py-1.5 rounded-pill text-ink"
           >
             <span>View in History</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -489,17 +554,17 @@ export const LogSessionPage: React.FC = () => {
           {/* Main Form (2 Cols) */}
           <div className="lg:col-span-2 space-y-6">
             {/* Required Parameters Section */}
-            <Card variant="glass" className="shadow-sm">
+            <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-primary" />
+                  <Clock className="w-4 h-4 text-ink" />
                   <CardTitle>Required Information</CardTitle>
                 </div>
                 <Badge variant="primary" size="sm">
-                  Mandatory Baseline
+                  Total · {formatDuration(totalMinutes)}
                 </Badge>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     type="date"
@@ -510,123 +575,223 @@ export const LogSessionPage: React.FC = () => {
                     required
                   />
 
-                  <Input
-                    type="number"
-                    min="1"
-                    max="1440"
-                    label="Duration (Minutes) *"
-                    value={durationMinutes}
-                    onChange={(e) =>
-                      setDurationMinutes(e.target.value ? Number(e.target.value) : '')
-                    }
-                    placeholder="e.g. 60"
-                    helperText={`Formatted: ${formatDuration(typeof durationMinutes === 'number' ? durationMinutes : 0)}`}
-                    required
-                  />
+                  {/* Subject Selector & Quick Add */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="sr-only">Subject actions</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingSubject(!isAddingSubject)}
+                        className="ml-auto text-xs text-ink-secondary hover:text-ink hover:underline flex items-center gap-1 font-medium"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {isAddingSubject ? 'Cancel' : 'New Subject'}
+                      </button>
+                    </div>
+                    <Select
+                      label="Subject *"
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      options={subjectOptions}
+                      disabled={isLoadingLists && subjects.length === 0}
+                    />
+                  </div>
                 </div>
 
-                {/* Subject Selector & Quick Add */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-end">
-                    <button
+                {isAddingSubject && (
+                  <div className="p-3 rounded-control bg-surface-2 border border-line-strong flex gap-2 items-center">
+                    <Input
+                      placeholder="Subject name (e.g. Pathology, Physics)"
+                      value={newSubjectName}
+                      onChange={(e) => setNewSubjectName(e.target.value)}
+                      className="text-xs py-1.5"
+                    />
+                    <Button
                       type="button"
-                      onClick={() => setIsAddingSubject(!isAddingSubject)}
-                      className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                      size="sm"
+                      variant="primary"
+                      onClick={handleCreateSubject}
+                      disabled={!newSubjectName.trim()}
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      {isAddingSubject ? 'Cancel' : 'New Subject'}
-                    </button>
+                      Add
+                    </Button>
+                  </div>
+                )}
+
+                {/* Activity Blocks */}
+                <div className="space-y-3 pt-2 border-t border-line">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="label-micro text-ink-muted-aa block">
+                        Activity Blocks ({activityBlocks.length}/{MAX_ACTIVITY_BLOCKS})
+                      </span>
+                      <p className="text-[11px] text-ink-muted-aa mt-0.5">
+                        Log one or combine multiple study purposes in this session.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleAddBlock}
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      disabled={activityBlocks.length >= MAX_ACTIVITY_BLOCKS}
+                    >
+                      + Add Activity Block
+                    </Button>
                   </div>
 
-                  {isAddingSubject && (
-                    <div className="p-3 rounded-lg bg-surface-muted/50 border border-primary/30 flex gap-2 items-center">
-                      <Input
-                        placeholder="Subject name (e.g. Pathology, Physics)"
-                        value={newSubjectName}
-                        onChange={(e) => setNewSubjectName(e.target.value)}
-                        className="text-xs py-1.5"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primary"
-                        onClick={handleCreateSubject}
-                        disabled={!newSubjectName.trim()}
-                      >
-                        Add
-                      </Button>
-                    </div>
-                  )}
-
-                  <Select
-                    label="Subject *"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    options={subjectOptions}
-                    disabled={isLoadingLists && subjects.length === 0}
-                  />
-                  <p className="text-[11px] text-text-muted">
-                    {subjects.length === 0
-                      ? 'No subjects found. Create a subject above to record this session.'
-                      : 'Subject is the fundamental unit of academic tracking.'}
-                  </p>
-                </div>
-
-                {/* Study Activity / Purpose */}
-                <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
-                  <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
-                    Study Purpose / Activity *
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {STUDY_ACTIVITIES.map((act) => {
-                      const active = activityType === act.id;
+                  <div className="space-y-3">
+                    {activityBlocks.map((block, index) => {
+                      const durationInputId = `block-minutes-${index}`;
                       return (
-                        <button
-                          key={act.id}
-                          type="button"
-                          onClick={() => setActivityType(act.id)}
-                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
-                            active
-                              ? 'bg-primary/25 text-white border-primary shadow-sm'
-                              : 'bg-surface-muted/40 text-text-secondary border-white/10 hover:border-white/25'
-                          }`}
+                        <div
+                          key={block.id}
+                          className="p-3.5 rounded-control bg-surface-2/60 border border-line space-y-3"
                         >
-                          {act.label}
-                        </button>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="label-micro text-ink-muted-aa">
+                              Block {index + 1}
+                            </span>
+                            {activityBlocks.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBlock(block.id)}
+                                aria-label={`Remove activity block ${index + 1}`}
+                                className="inline-flex items-center gap-1 text-xs text-signal-text hover:underline px-2 py-1 min-h-[32px] press"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Remove</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Purpose Chips */}
+                          <div className="flex flex-wrap gap-2">
+                            {ACTIVITY_PURPOSES.map((purposeOpt) => {
+                              const active = block.purpose === purposeOpt.id;
+                              return (
+                                <button
+                                  key={purposeOpt.id}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    updateBlock(block.id, { purpose: purposeOpt.id })
+                                  }
+                                  className={cn(
+                                    'min-h-[40px] px-3 py-1.5 rounded-pill text-xs font-medium border transition-colors inline-flex items-center gap-1.5 press',
+                                    active
+                                      ? 'bg-surface-hover text-ink border-line-strong font-semibold'
+                                      : 'bg-surface-1 text-ink-muted-aa border-line hover:text-ink hover:border-line-strong'
+                                  )}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: purposeOpt.cssVar }}
+                                  />
+                                  <span>{purposeOpt.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* Custom Label Input */}
+                          {block.purpose === 'custom' && (
+                            <Input
+                              label="Custom label *"
+                              placeholder="Specify purpose (e.g. Flashcards, Lab prep)"
+                              maxLength={MAX_CUSTOM_LABEL_LENGTH}
+                              value={block.customLabel ?? ''}
+                              onChange={(e) =>
+                                updateBlock(block.id, { customLabel: e.target.value })
+                              }
+                            />
+                          )}
+
+                          {/* Duration Input + Steppers */}
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor={durationInputId}
+                              className="block label-micro text-ink-muted-aa"
+                            >
+                              {index === 0 ? 'Duration (Minutes) *' : 'Block Duration (Minutes) *'}
+                            </label>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => adjustBlockMinutes(block.id, -15)}
+                                className="min-w-[44px] min-h-[44px] px-2.5 rounded-control bg-surface-1 border border-line text-xs font-mono text-ink-secondary hover:text-ink hover:border-line-strong press"
+                              >
+                                -15
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => adjustBlockMinutes(block.id, -5)}
+                                className="min-w-[44px] min-h-[44px] px-2.5 rounded-control bg-surface-1 border border-line text-xs font-mono text-ink-secondary hover:text-ink hover:border-line-strong press"
+                              >
+                                -5
+                              </button>
+                              <input
+                                id={durationInputId}
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={1440}
+                                value={block.minutes || ''}
+                                onChange={(e) =>
+                                  updateBlock(block.id, {
+                                    minutes: e.target.value ? Number(e.target.value) : 0,
+                                  })
+                                }
+                                placeholder="60"
+                                required={index === 0}
+                                className="w-24 min-h-[44px] bg-surface-1 border border-line rounded-control px-3 py-2 text-center font-mono text-base sm:text-sm pointer-coarse:text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => adjustBlockMinutes(block.id, 5)}
+                                className="min-w-[44px] min-h-[44px] px-2.5 rounded-control bg-surface-1 border border-line text-xs font-mono text-ink-secondary hover:text-ink hover:border-line-strong press"
+                              >
+                                +5
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => adjustBlockMinutes(block.id, 15)}
+                                className="min-w-[44px] min-h-[44px] px-2.5 rounded-control bg-surface-1 border border-line text-xs font-mono text-ink-secondary hover:text-ink hover:border-line-strong press"
+                              >
+                                +15
+                              </button>
+                              <span className="ml-auto font-mono text-xs text-ink-muted-aa">
+                                {formatDuration(block.minutes || 0)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
-                  {activityType === 'other' && (
-                    <Input
-                      placeholder="Specify purpose (e.g. Flashcards, Lab prep)"
-                      value={activityLabel}
-                      onChange={(e) => setActivityLabel(e.target.value)}
-                    />
-                  )}
-                  <p className="text-[11px] text-text-muted">
-                    Track video lectures, note-making, revision, or MCQs — all study time counts toward your daily &amp; weekly totals.
-                  </p>
                 </div>
               </CardContent>
             </Card>
 
             {/* Optional Parameters Section */}
-            <Card variant="glass" className="shadow-sm">
+            <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <Target className="w-4 h-4 text-accent" />
-                  <CardTitle>Optional Context & Question Outcomes</CardTitle>
+                  <Target className="w-4 h-4 text-ink" />
+                  <CardTitle>Optional Context &amp; Question Outcomes</CardTitle>
                 </div>
                 <Badge variant="outline" size="sm">
-                  Optional Dimensions
+                  MCQ ONLY · OPTIONAL
                 </Badge>
               </CardHeader>
               <CardContent className="space-y-5">
-                {/* Exam Association — Explicitly Optional */}
-                <div className="p-3.5 rounded-lg bg-surface-muted/40 border border-border-subtle/80 space-y-2">
+                {/* Exam Association */}
+                <div className="p-3.5 rounded-control bg-surface-2/60 border border-line space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-text-primary">
+                      <span className="text-xs font-semibold text-ink">
                         Exam Association
                       </span>
                       <Badge variant="default" size="sm">
@@ -636,7 +801,7 @@ export const LogSessionPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsAddingExam(!isAddingExam)}
-                      className="text-xs text-accent hover:underline flex items-center gap-1 font-medium"
+                      className="text-xs text-ink-secondary hover:text-ink hover:underline flex items-center gap-1 font-medium"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       {isAddingExam ? 'Cancel' : 'New Exam'}
@@ -644,7 +809,7 @@ export const LogSessionPage: React.FC = () => {
                   </div>
 
                   {isAddingExam && (
-                    <div className="p-3 rounded-lg bg-surface-muted/50 border border-accent/30 flex gap-2 items-center">
+                    <div className="p-3 rounded-control bg-surface-1 border border-line-strong flex gap-2 items-center">
                       <Input
                         placeholder="Exam name (e.g. NEET PG, USMLE)"
                         value={newExamName}
@@ -669,63 +834,96 @@ export const LogSessionPage: React.FC = () => {
                     options={examOptions}
                     disabled={isLoadingLists}
                   />
-                  <p className="text-[11px] text-text-muted">
-                    Leaving as 'No Exam' records this session as general subject activity
-                    without forcing an exam stream.
+                  <p className="text-[11px] text-ink-muted-aa">
+                    Leaving as &apos;No Exam&apos; records this session as general subject
+                    activity without forcing an exam stream.
                   </p>
                 </div>
 
-                {/* Question Breakdown */}
-                <div className="space-y-3">
-                  <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                    Question Solving Outcomes
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Input
-                      type="number"
-                      min="0"
-                      label="Question Target"
-                      value={targetQuestions}
-                      onChange={(e) =>
-                        setTargetQuestions(e.target.value ? Number(e.target.value) : '')
-                      }
-                      placeholder="e.g. 100"
-                    />
-                    <Input
-                      type="number"
-                      min="0"
-                      label="Correct Answers"
-                      value={correctQuestions}
-                      onChange={(e) =>
-                        setCorrectQuestions(e.target.value ? Number(e.target.value) : '')
-                      }
-                      placeholder="e.g. 72"
-                    />
+                {/* Question Breakdown (Expanded when MCQ block exists, dimmed/collapsed otherwise) */}
+                <div
+                  className={cn(
+                    'space-y-3 p-3.5 rounded-control border transition-opacity duration-fast',
+                    hasMcq
+                      ? 'border-line bg-surface-1'
+                      : 'border-line-subtle bg-surface-1/40 opacity-50'
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="label-micro text-ink-muted-aa block">
+                      Question Solving Outcomes
+                    </span>
+                    <span className="font-mono text-[10px] text-ink-muted-aa uppercase">
+                      {hasMcq ? `MCQ · ${formatDuration(mcqMinutes)}` : 'No MCQ block'}
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Input
-                      type="number"
-                      min="0"
-                      label="Wrong Answers"
-                      value={wrongQuestions}
-                      onChange={(e) =>
-                        setWrongQuestions(e.target.value ? Number(e.target.value) : '')
-                      }
-                      placeholder="e.g. 18"
-                    />
-                    <Input
-                      type="number"
-                      min="0"
-                      label="Skipped Questions"
-                      value={skippedQuestions}
-                      onChange={(e) =>
-                        setSkippedQuestions(e.target.value ? Number(e.target.value) : '')
-                      }
-                      placeholder="e.g. 10"
-                      helperText="Tracked separately; not counted as attempts"
-                    />
-                  </div>
+                  {!hasMcq ? (
+                    <p className="text-xs text-ink-muted-aa">
+                      Add an MCQ Practice block above to record question outcomes.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          label="Question Target"
+                          value={targetQuestions}
+                          onChange={(e) =>
+                            setTargetQuestions(
+                              e.target.value ? Number(e.target.value) : ''
+                            )
+                          }
+                          placeholder="e.g. 100"
+                        />
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          label="Correct Answers"
+                          value={correctQuestions}
+                          onChange={(e) =>
+                            setCorrectQuestions(
+                              e.target.value ? Number(e.target.value) : ''
+                            )
+                          }
+                          placeholder="e.g. 72"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          label="Wrong Answers"
+                          value={wrongQuestions}
+                          onChange={(e) =>
+                            setWrongQuestions(
+                              e.target.value ? Number(e.target.value) : ''
+                            )
+                          }
+                          placeholder="e.g. 18"
+                        />
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          label="Skipped Questions"
+                          value={skippedQuestions}
+                          onChange={(e) =>
+                            setSkippedQuestions(
+                              e.target.value ? Number(e.target.value) : ''
+                            )
+                          }
+                          placeholder="e.g. 10"
+                          helperText="Tracked separately; not counted as attempts"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Session Notes */}
@@ -736,65 +934,6 @@ export const LogSessionPage: React.FC = () => {
                   placeholder="Key concepts reviewed, formulas practiced, or high-yield difficulty observations..."
                   rows={3}
                 />
-
-                {/* Multi-Activity Queue (Log Videos + Notes + MCQs together) */}
-                <div className="p-3.5 rounded-xl bg-surface-muted/35 border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div>
-                      <p className="text-xs font-semibold text-text-primary">
-                        Combine Multiple Study Activities
-                      </p>
-                      <p className="text-[11px] text-text-muted">
-                        Stage this activity and add another (e.g. Video Lectures + Note Making + MCQs) to save them all together.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleAddToQueue}
-                      leftIcon={<Plus className="w-3.5 h-3.5" />}
-                      disabled={isSubmitting || !subject}
-                    >
-                      Add Activity to Queue
-                    </Button>
-                  </div>
-
-                  {queuedActivities.length > 0 && (
-                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                      {queuedActivities.map((item) => {
-                        const meta = getActivityMeta(item.activityType, item.activityLabel);
-                        const subjName =
-                          subjects.find((s) => s.id === item.subjectId)?.name ?? 'Subject';
-                        return (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#011425]/60 border border-white/10 text-xs"
-                          >
-                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                              <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${meta.badgeClass}`}>
-                                {meta.displayLabel}
-                              </span>
-                              <span className="font-medium text-white truncate">
-                                {subjName}
-                              </span>
-                              <span className="font-numeric text-text-secondary">
-                                · {formatDuration(item.durationMinutes)}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFromQueue(item.id)}
-                              className="text-xs text-rose-300 hover:text-rose-200 px-2 py-1"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
               </CardContent>
               <CardFooter className="flex items-center justify-between gap-2 flex-wrap">
                 <Button
@@ -828,78 +967,128 @@ export const LogSessionPage: React.FC = () => {
                     disabled={isSubmitting || subjects.length === 0}
                   >
                     Save Study Session
-                    {queuedActivities.length > 0 ? ` (+${queuedActivities.length} Queued)` : ''}
                   </Button>
                 </div>
               </CardFooter>
             </Card>
           </div>
 
-          {/* Right Column: Live Calculation Preview (1 Col) */}
+          {/* Right Column: Live Calculation Preview */}
           <div className="space-y-4">
-            <Card variant="glass" className="sticky top-20 border-primary/30 shadow-glow">
-              <CardHeader className="bg-primary/10 border-b border-white/[0.08]">
+            <Card className="sticky top-20">
+              <CardHeader className="bg-surface-2/60 border-b border-line">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <CardTitle className="font-heading text-base font-bold text-white tracking-tight">Session Preview</CardTitle>
+                  <Sparkles className="w-4 h-4 text-ink" />
+                  <CardTitle className="text-base font-bold text-ink tracking-tight">
+                    Session Preview
+                  </CardTitle>
                 </div>
-                <Badge variant="primary" size="sm" className="font-numeric text-[10px] tracking-wider uppercase">
+                <Badge variant="primary" size="sm" className="font-mono">
                   Live Engine
                 </Badge>
               </CardHeader>
               <CardContent className="space-y-3.5 p-5">
-                <div className="p-4 rounded-xl bg-surface/70 backdrop-blur-md border border-white/[0.08] space-y-1 shadow-sm transition-all hover:border-primary/40">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
+                {/* Total Time + Segmented Per-Purpose Bar */}
+                <div className="p-4 rounded-control bg-surface-2 border border-line space-y-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="label-micro text-ink-muted-aa">Total Study Time</span>
+                    <span className="font-dot text-2xl text-ink num">
+                      {formatDuration(totalMinutes)}
+                    </span>
+                  </div>
+                  {previewSegments.length > 0 && (
+                    <>
+                      <div className="h-2 w-full rounded-pill bg-canvas overflow-hidden flex gap-0.5">
+                        {previewSegments.map((seg) => (
+                          <div
+                            key={seg.id}
+                            style={{
+                              width: `${seg.percent}%`,
+                              backgroundColor: seg.cssVar,
+                            }}
+                            className="h-full"
+                            title={`${seg.label}: ${formatDuration(seg.minutes)}`}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {previewSegments.map((seg) => {
+                          const opt = getPurposeOption(seg.id);
+                          return (
+                            <span
+                              key={seg.id}
+                              className="inline-flex items-center gap-1 text-[10px] font-mono text-ink-secondary"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: opt.cssVar }}
+                              />
+                              <span>
+                                {opt.shortLabel} · {seg.minutes}m
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-control bg-surface-2 border border-line space-y-1">
+                  <span className="label-micro text-ink-muted-aa block">
                     Attempted Questions
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-white tabular-nums tracking-tight">
-                    {liveMetrics.attempted}
+                  <div className="font-dot text-3xl text-ink num">
+                    {hasMcq ? liveMetrics.attempted : '0'}
                   </div>
-                  <span className="text-[11px] text-text-muted">
-                    Correct ({correctQuestions || 0}) + Wrong ({wrongQuestions || 0})
+                  <span className="text-[11px] text-ink-muted-aa">
+                    {hasMcq
+                      ? `Correct (${correctQuestions || 0}) + Wrong (${wrongQuestions || 0})`
+                      : 'Requires MCQ block'}
                   </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-emerald-950/30 to-[#011425]/70 backdrop-blur-md border border-emerald-500/30 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/90 block">
+                <div className="p-4 rounded-control bg-surface-2 border border-line space-y-1">
+                  <span className="label-micro text-data-correct block">
                     Accuracy Rate
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-emerald-400 tabular-nums tracking-tight">
-                    {formatPercentage(liveMetrics.accuracy)}
+                  <div className="font-dot text-3xl text-data-correct num">
+                    {hasMcq ? formatPercentage(liveMetrics.accuracy) : 'N/A'}
                   </div>
-                  <span className="text-[11px] text-emerald-400/70">
+                  <span className="text-[11px] text-ink-muted-aa">
                     Correct / Attempted × 100
                   </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#1F4959]/40 to-[#011425]/70 backdrop-blur-md border border-[#5C7C89]/35 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#c4d4dc] block">
+                <div className="p-4 rounded-control bg-surface-2 border border-line space-y-1">
+                  <span className="label-micro text-ink-muted-aa block">
                     Target Completion
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-white tabular-nums tracking-tight">
-                    {formatPercentage(liveMetrics.targetCompletion)}
+                  <div className="font-dot text-3xl text-ink num">
+                    {hasMcq ? formatPercentage(liveMetrics.targetCompletion) : 'N/A'}
                   </div>
-                  <span className="text-[11px] text-[#8ca3af]">
+                  <span className="text-[11px] text-ink-muted-aa">
                     Attempted / Target (Capped at 100%)
                   </span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gradient-to-b from-[#1F4959]/30 to-[#011425]/70 backdrop-blur-md border border-white/10 space-y-1 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_4px_12px_rgba(1,20,37,0.5)]">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#c4d4dc] block">
+                <div className="p-4 rounded-control bg-surface-2 border border-line space-y-1">
+                  <span className="label-micro text-ink-muted-aa block">
                     Solving Velocity
                   </span>
-                  <div className="font-numeric text-3xl font-extrabold text-white tabular-nums tracking-tight">
-                    {liveMetrics.questionsPerHour != null
+                  <div className="font-dot text-3xl text-ink num">
+                    {hasMcq && liveMetrics.questionsPerHour != null
                       ? `${liveMetrics.questionsPerHour}/hr`
                       : 'N/A'}
                   </div>
-                  <span className="text-[11px] text-[#8ca3af]">
-                    Attempted / Study Hours
+                  <span className="text-[11px] text-ink-muted-aa">
+                    Attempted / MCQ Hours
                   </span>
                 </div>
 
-                <div className="pt-2 text-[11px] text-text-muted/80 flex items-center gap-1.5 border-t border-white/[0.08]">
-                  <BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />
+                <div className="pt-2 text-[11px] text-ink-muted-aa flex items-center gap-1.5 border-t border-line">
+                  <BookOpen className="w-3.5 h-3.5 text-ink shrink-0" />
                   <span>Calculations run via canonical QTracker metrics engine.</span>
                 </div>
               </CardContent>

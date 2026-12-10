@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { StudySessionDraft } from '@/types/draft';
-import type { StudySession } from '@/types';
+import type { ActivityBlock, StudySession } from '@/types';
 import {
   saveDraft,
   getLatestDraft,
@@ -12,6 +12,7 @@ export interface FormValues {
   studyDate: string;
   subjectId: string;
   examId: string | null;
+  activityBlocks?: ActivityBlock[];
   durationMinutes: number | '';
   targetQuestions: number | '';
   correctQuestions: number | '';
@@ -115,6 +116,7 @@ export function useDraftManager({
             studyDate: current.studyDate,
             subjectId: current.subjectId,
             examId: current.examId,
+            activityBlocks: current.activityBlocks,
             durationMinutes:
               typeof current.durationMinutes === 'number'
                 ? current.durationMinutes

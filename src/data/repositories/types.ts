@@ -17,6 +17,7 @@ import type {
   CreateStudySessionInput,
   UpdateStudySessionInput,
   StudyActivityType,
+  ActivityBlock,
 } from '@/types';
 import type { StudySessionDraft } from '@/types/draft';
 
@@ -58,6 +59,7 @@ export interface UpsertDraftInput {
   examId: string | null;
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   studyDate: string;
   durationMinutes: number;
   targetQuestions: number | null;

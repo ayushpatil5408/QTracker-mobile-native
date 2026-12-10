@@ -148,20 +148,23 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 max-w-3xl mx-auto animate-in fade-in duration-standard">
+    <div className="space-y-6 sm:space-y-8 max-w-3xl mx-auto">
       {/* Header */}
-      <header className="pb-6 border-b border-border/70 space-y-1">
+      <header className="pb-6 border-b border-line space-y-1">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+          <span className="label-micro text-ink-muted-aa flex items-center gap-1.5">
+            <span className="signal-dot" aria-hidden="true" />
             System Configuration
           </span>
-          <span className="text-border">/</span>
-          <span className="text-xs text-text-muted">Thresholds & Defaults</span>
+          <span className="text-ink-muted-aa">/</span>
+          <span className="text-xs font-mono text-ink-muted-aa">
+            Thresholds &amp; Defaults
+          </span>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-          Alert Settings & Preferences
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+          Alert Settings &amp; Preferences
         </h1>
-        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+        <p className="text-xs sm:text-sm text-ink-muted-aa leading-relaxed">
           Configure baseline deviation thresholds, notification channel permissions, and
           archive status for subjects and exams.
         </p>
@@ -171,7 +174,7 @@ export const SettingsPage: React.FC = () => {
       {saveSuccess && (
         <div
           role="status"
-          className="p-3.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2.5 animate-in fade-in"
+          className="p-3.5 rounded-control bg-data-correct/15 border border-data-correct/35 text-data-correct text-xs flex items-center gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{saveSuccess}</span>
@@ -181,7 +184,7 @@ export const SettingsPage: React.FC = () => {
       {saveError && (
         <div
           role="alert"
-          className="p-3.5 rounded-md bg-danger/10 border border-danger/30 text-danger text-xs flex items-center gap-2.5 animate-in fade-in"
+          className="p-3.5 rounded-control bg-signal/15 border border-signal/35 text-signal-text text-xs flex items-center gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{saveError}</span>
@@ -189,10 +192,10 @@ export const SettingsPage: React.FC = () => {
       )}
 
       {/* Observational Alert Preferences */}
-      <Card variant="glass">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary shadow-2xs">
+            <div className="p-2 rounded-control bg-surface-2 border border-line text-ink">
               <Bell className="w-4 h-4" />
             </div>
             <div>
@@ -253,9 +256,9 @@ export const SettingsPage: React.FC = () => {
             </>
           )}
         </CardContent>
-        <CardFooter className="flex justify-between items-center border-t border-white/[0.06]">
-          <span className="text-xs text-text-muted">
-            Preferences are isolated to your student account
+        <CardFooter className="flex justify-between items-center border-t border-line">
+          <span className="text-xs text-ink-muted-aa">
+            Preferences are stored locally on your device
           </span>
           <Button
             variant="primary"
@@ -270,10 +273,10 @@ export const SettingsPage: React.FC = () => {
       </Card>
 
       {/* Notification Delivery Channels */}
-      <Card variant="glass">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-accent/10 border border-accent/20 text-accent shadow-2xs">
+            <div className="p-2 rounded-control bg-surface-2 border border-line text-ink">
               <Sliders className="w-4 h-4" />
             </div>
             <div>
@@ -308,12 +311,12 @@ export const SettingsPage: React.FC = () => {
           />
           {dailyReminderEnabled && (
             <div className="flex items-center justify-between gap-4 pt-1">
-              <span className="text-xs text-text-secondary">Reminder Time</span>
+              <span className="text-xs text-ink-secondary">Reminder Time</span>
               <input
                 type="time"
                 value={dailyReminderTime}
                 onChange={(e) => setDailyReminderTime(e.target.value)}
-                className="min-h-[40px] rounded-xl bg-[#011425]/70 border border-white/15 px-3 py-1.5 text-xs text-white font-mono"
+                className="min-h-[44px] rounded-control bg-surface-2 border border-line px-3 py-1.5 text-base sm:text-xs pointer-coarse:text-base text-ink font-mono focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
               />
             </div>
           )}
@@ -321,10 +324,10 @@ export const SettingsPage: React.FC = () => {
       </Card>
 
       {/* Default Targets (Explicitly Optional) */}
-      <Card variant="glass">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] text-white border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)]">
+            <div className="p-2 rounded-control bg-surface-2 text-ink border border-line">
               <Target className="w-4 h-4" />
             </div>
             <div>
@@ -390,29 +393,29 @@ export const SettingsPage: React.FC = () => {
       <PWAStatusCard />
 
       {/* Entity Archives & Soft-Delete Preservation */}
-      <Card variant="glass">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-surface-muted/80 border border-white/[0.06] text-text-muted shadow-2xs">
+            <div className="p-2 rounded-control bg-surface-2 border border-line text-ink-muted-aa">
               <Archive className="w-4 h-4" />
             </div>
             <div>
-              <CardTitle>Archived Subjects & Exams</CardTitle>
+              <CardTitle>Archived Subjects &amp; Exams</CardTitle>
               <CardDescription>
                 PRD Rule: Soft-delete/archive preserves historical session analytics
               </CardDescription>
             </div>
           </div>
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <ShieldCheck className="w-4 h-4 text-data-correct" />
         </CardHeader>
-        <CardContent className="text-xs text-text-muted space-y-2">
+        <CardContent className="text-xs text-ink-muted-aa space-y-2">
           <p>
             No subjects or exams are currently archived. When you archive an entity,
             historical sessions retain the historical reference so longitudinal charts
             remain 100% accurate.
           </p>
-          <div className="flex items-center gap-1.5 text-[11px] text-text-secondary pt-1">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
+          <div className="flex items-center gap-1.5 text-[11px] text-ink-secondary pt-1">
+            <Sparkles className="w-3.5 h-3.5 text-ink" />
             <span>
               Archive semantics are preferred over hard deletion to prevent data loss.
             </span>

@@ -19,19 +19,19 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <header
       className={cn(
-        'flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/80',
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-line',
         className
       )}
     >
       <div className="space-y-1">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="text-xs sm:text-sm text-text-secondary max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-muted-aa max-w-2xl leading-relaxed">
             {description}
           </p>
         )}

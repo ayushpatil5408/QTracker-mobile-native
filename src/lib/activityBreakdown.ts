@@ -1,4 +1,12 @@
-import type { StudyActivityType, StudySessionWithRelations } from '@/types';
+import type {
+  ActivityPurpose,
+  StudyActivityType,
+  StudySessionWithRelations,
+} from '@/types';
+import {
+  PURPOSE_TO_LEGACY_TYPE,
+  resolveSessionBlocks,
+} from './activityBlocks';
 
 export interface StudyActivityMeta {
   id: StudyActivityType;
@@ -83,6 +91,7 @@ export function getActivityMeta(
 }
 
 export interface ActivityBreakdownItem {
+  purpose: ActivityPurpose;
   activityType: StudyActivityType;
   label: string;
   shortLabel: string;
@@ -93,6 +102,16 @@ export interface ActivityBreakdownItem {
   sharePercent: number;
 }
 
+const LEGACY_TYPE_TO_PURPOSE: Record<StudyActivityType, ActivityPurpose> = {
+  question_solving: 'mcq',
+  mock_test: 'mcq',
+  video_lecture: 'video',
+  note_making: 'notes',
+  revision: 'revision',
+  reading: 'custom',
+  other: 'custom',
+};
+
 export function buildActivityBreakdown(
   sessions: readonly StudySessionWithRelations[]
 ): ActivityBreakdownItem[] {
@@ -100,30 +119,41 @@ export function buildActivityBreakdown(
 
   const totals = new Map<
     StudyActivityType,
-    { minutes: number; count: number }
+    { minutes: number; sessionKeys: Set<string> }
   >();
   let grandTotalMinutes = 0;
 
-  for (const s of sessions) {
-    const type: StudyActivityType = s.activityType ?? 'question_solving';
-    const current = totals.get(type) ?? { minutes: 0, count: 0 };
-    current.minutes += s.durationMinutes;
-    current.count += 1;
-    totals.set(type, current);
-    grandTotalMinutes += s.durationMinutes;
+  for (let idx = 0; idx < sessions.length; idx += 1) {
+    const s = sessions[idx]!;
+    const sessionKey = s.id || `idx-${idx}`;
+    const blocks = resolveSessionBlocks(s);
+
+    for (const block of blocks) {
+      const mins = Math.max(0, Math.round(block.minutes));
+      const type = PURPOSE_TO_LEGACY_TYPE[block.purpose];
+      const current = totals.get(type) ?? {
+        minutes: 0,
+        sessionKeys: new Set<string>(),
+      };
+      current.minutes += mins;
+      current.sessionKeys.add(sessionKey);
+      totals.set(type, current);
+      grandTotalMinutes += mins;
+    }
   }
 
   return STUDY_ACTIVITIES.filter((meta) => totals.has(meta.id))
     .map((meta) => {
       const entry = totals.get(meta.id)!;
       return {
+        purpose: LEGACY_TYPE_TO_PURPOSE[meta.id],
         activityType: meta.id,
         label: meta.label,
         shortLabel: meta.shortLabel,
         accentColor: meta.accentColor,
         badgeClass: meta.badgeClass,
         totalMinutes: entry.minutes,
-        sessionCount: entry.count,
+        sessionCount: entry.sessionKeys.size,
         sharePercent:
           grandTotalMinutes > 0
             ? Math.round((entry.minutes / grandTotalMinutes) * 1000) / 10

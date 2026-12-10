@@ -43,31 +43,31 @@ export const QuestionOutcomeComposition: React.FC<QuestionOutcomeCompositionProp
       {/* Stacked Proportional Bar */}
       <div className="space-y-1.5">
         <div className="flex justify-between text-xs font-mono">
-          <span className="text-text-muted">Total Outcomes: {total}</span>
-          <span className="text-text-secondary font-medium">
-            Attempted: <span className="font-bold text-text-primary">{attempted}</span>
+          <span className="text-ink-muted-aa">Total Outcomes: {total}</span>
+          <span className="text-ink-secondary font-medium">
+            Attempted: <span className="font-bold text-ink">{attempted}</span>
           </span>
         </div>
 
-        <div className="h-5 w-full rounded-full bg-[#011425]/80 p-0.5 border border-white/10 overflow-hidden flex shadow-[inset_0_2px_4px_rgba(1,20,37,0.8)]">
+        <div className="h-4 w-full rounded-pill bg-surface-2 p-0.5 border border-line overflow-hidden flex gap-0.5">
           {correct > 0 && (
             <div
               style={{ width: `${correctPct}%` }}
-              className="h-full bg-emerald-500 rounded-l-full transition-all duration-standard shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]"
+              className="h-full bg-data-correct rounded-l-pill transition-opacity duration-standard"
               title={`Correct: ${correct} (${correctPct}%)`}
             />
           )}
           {wrong > 0 && (
             <div
               style={{ width: `${wrongPct}%` }}
-              className="h-full bg-rose-500 transition-all duration-standard"
+              className="h-full bg-signal transition-opacity duration-standard"
               title={`Wrong: ${wrong} (${wrongPct}%)`}
             />
           )}
           {skipped > 0 && (
             <div
               style={{ width: `${skippedPct}%` }}
-              className="h-full bg-slate-500 transition-all duration-standard"
+              className="h-full bg-ink-muted-aa transition-opacity duration-standard"
               title={`Skipped: ${skipped} (${skippedPct}%)`}
             />
           )}
@@ -77,25 +77,25 @@ export const QuestionOutcomeComposition: React.FC<QuestionOutcomeCompositionProp
       {/* 3 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Correct */}
-        <div className="p-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-medium text-emerald-400">
+        <div className="p-3 rounded-control bg-surface-2 border border-line space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-medium text-data-correct">
             <div className="flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Correct</span>
             </div>
             <span className="font-mono">{correctPct}%</span>
           </div>
-          <div className="text-xl font-bold font-mono text-emerald-400">
+          <div className="text-xl font-dot text-data-correct num">
             {correct}
           </div>
-          <div className="text-[10px] text-text-muted">
+          <div className="text-[10px] text-ink-muted-aa">
             {accuracy !== null ? `${accuracy}% accuracy` : 'N/A'}
           </div>
         </div>
 
         {/* Wrong */}
-        <div className="p-3 rounded-md bg-rose-500/10 border border-rose-500/20 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-medium text-rose-400">
+        <div className="p-3 rounded-control bg-surface-2 border border-line space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-medium text-signal-text">
             <div className="flex items-center gap-1.5">
               <XCircle className="w-3.5 h-3.5" />
               <span>Wrong</span>

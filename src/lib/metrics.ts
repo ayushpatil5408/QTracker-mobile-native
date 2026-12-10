@@ -9,7 +9,13 @@
  * 4. Duration is converted to hours for velocity calculations.
  */
 
-import type { DerivedMetrics, StudySession, PeriodSummary } from '@/types';
+import type {
+  DerivedMetrics,
+  StudySession,
+  PeriodSummary,
+  PurposeTotals,
+} from '@/types';
+import { isQuestionSession, resolveSessionBlocks } from './activityBlocks';
 
 export interface RawQuestionCounts {
   correct?: number | null;
@@ -192,11 +198,20 @@ export function computeMetrics(counts: RawQuestionCounts): DerivedMetrics {
  */
 export function aggregatePeriodSummary(sessions: StudySession[]): PeriodSummary {
   let totalStudyMinutes = 0;
+  let mcqMinutes = 0;
   let totalCorrect = 0;
   let totalWrong = 0;
   let totalSkipped = 0;
   let totalTarget = 0;
   let hasAnyTarget = false;
+
+  const purposeTotals: PurposeTotals = {
+    mcq: 0,
+    video: 0,
+    notes: 0,
+    revision: 0,
+    custom: 0,
+  };
 
   const uniqueDates = new Set<string>();
 
@@ -206,13 +221,24 @@ export function aggregatePeriodSummary(sessions: StudySession[]): PeriodSummary 
       uniqueDates.add(session.studyDate);
     }
 
-    if (session.correctQuestions != null) totalCorrect += session.correctQuestions;
-    if (session.wrongQuestions != null) totalWrong += session.wrongQuestions;
-    if (session.skippedQuestions != null) totalSkipped += session.skippedQuestions;
+    const blocks = resolveSessionBlocks(session);
+    for (const block of blocks) {
+      const mins = Math.max(0, Math.round(block.minutes));
+      purposeTotals[block.purpose] += mins;
+      if (block.purpose === 'mcq') {
+        mcqMinutes += mins;
+      }
+    }
 
-    if (session.targetQuestions != null && session.targetQuestions > 0) {
-      totalTarget += session.targetQuestions;
-      hasAnyTarget = true;
+    if (isQuestionSession(session)) {
+      if (session.correctQuestions != null) totalCorrect += session.correctQuestions;
+      if (session.wrongQuestions != null) totalWrong += session.wrongQuestions;
+      if (session.skippedQuestions != null) totalSkipped += session.skippedQuestions;
+
+      if (session.targetQuestions != null && session.targetQuestions > 0) {
+        totalTarget += session.targetQuestions;
+        hasAnyTarget = true;
+      }
     }
   }
 
@@ -221,11 +247,13 @@ export function aggregatePeriodSummary(sessions: StudySession[]): PeriodSummary 
     wrong: totalWrong,
     skipped: totalSkipped,
     target: hasAnyTarget ? totalTarget : null,
-    durationMinutes: totalStudyMinutes,
+    durationMinutes: mcqMinutes,
   });
 
   return {
     totalStudyMinutes,
+    mcqMinutes,
+    purposeTotals,
     totalSessions: sessions.length,
     activeStudyDays: uniqueDates.size,
     metrics,

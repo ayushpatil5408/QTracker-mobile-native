@@ -148,4 +148,159 @@ describe('QTracker Analytics Calculation Engine (PRD Section 7 & 18.1)', () => {
     expect(summary.metrics.attempted).toBe(110);
     expect(summary.metrics.accuracy).toBe(54.5);
   });
+
+  it('computes total study time across all purposes, per-purpose totals, and MCQ-only velocity', () => {
+    const sessions: StudySession[] = [
+      // Mixed session: 60m video + 45m MCQ with 36 correct + 9 wrong (45 attempted)
+      // Velocity must be 45 / (45 / 60) = 60.0 q/hr, NOT 45 / (105 / 60)!
+      {
+        id: 's-mixed',
+        userId: 'u1',
+        subjectId: 'physics',
+        examId: null,
+        studyDate: '2026-12-09',
+        durationMinutes: 105,
+        activityBlocks: [
+          { id: 'b1', purpose: 'video', minutes: 60 },
+          { id: 'b2', purpose: 'mcq', minutes: 45 },
+        ],
+        targetQuestions: 50,
+        correctQuestions: 36,
+        wrongQuestions: 9,
+        skippedQuestions: 5,
+        notes: null,
+        createdAt: '2026-12-09T10:00:00Z',
+        updatedAt: '2026-12-09T10:00:00Z',
+      },
+      // Non-MCQ session: 30m notes + 15m revision -> counts toward totalStudyMinutes, NOT velocity
+      {
+        id: 's-nonmcq',
+        userId: 'u1',
+        subjectId: 'physics',
+        examId: null,
+        studyDate: '2026-12-10',
+        durationMinutes: 45,
+        activityBlocks: [
+          { id: 'b3', purpose: 'notes', minutes: 30 },
+          { id: 'b4', purpose: 'revision', minutes: 15 },
+        ],
+        targetQuestions: null,
+        correctQuestions: null,
+        wrongQuestions: null,
+        skippedQuestions: null,
+        notes: null,
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+    ];
+
+    const summary = aggregatePeriodSummary(sessions);
+
+    expect(summary.totalStudyMinutes).toBe(150);
+    expect(summary.mcqMinutes).toBe(45);
+    expect(summary.purposeTotals).toEqual({
+      mcq: 45,
+      video: 60,
+      notes: 30,
+      revision: 15,
+      custom: 0,
+    });
+    expect(summary.metrics.attempted).toBe(45);
+    expect(summary.metrics.accuracy).toBe(80.0);
+    expect(summary.metrics.targetCompletion).toBe(90.0);
+    expect(summary.metrics.questionsPerHour).toBe(60.0);
+    expect(summary.metrics.correctQuestionsPerHour).toBe(48.0);
+  });
+
+  it('returns null (N/A) for question metrics and velocity when there is no MCQ activity', () => {
+    const sessions: StudySession[] = [
+      {
+        id: 's-vid',
+        userId: 'u1',
+        subjectId: 'chem',
+        examId: null,
+        studyDate: '2026-12-10',
+        durationMinutes: 90,
+        activityBlocks: [
+          { id: 'b1', purpose: 'video', minutes: 60 },
+          { id: 'b2', purpose: 'custom', customLabel: 'Diagrams', minutes: 30 },
+        ],
+        targetQuestions: null,
+        correctQuestions: null,
+        wrongQuestions: null,
+        skippedQuestions: null,
+        notes: null,
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+    ];
+
+    const summary = aggregatePeriodSummary(sessions);
+
+    expect(summary.totalStudyMinutes).toBe(90);
+    expect(summary.mcqMinutes).toBe(0);
+    expect(summary.metrics.attempted).toBe(0);
+    expect(summary.metrics.accuracy).toBeNull();
+    expect(summary.metrics.targetCompletion).toBeNull();
+    expect(summary.metrics.questionsPerHour).toBeNull();
+    expect(summary.metrics.correctQuestionsPerHour).toBeNull();
+  });
+
+  it('derives blocks on read for legacy sessions without activityBlocks', () => {
+    const sessions: StudySession[] = [
+      {
+        id: 's-legacy-video',
+        userId: 'u1',
+        subjectId: 'bio',
+        examId: null,
+        activityType: 'video_lecture',
+        studyDate: '2026-12-10',
+        durationMinutes: 60,
+        targetQuestions: null,
+        correctQuestions: null,
+        wrongQuestions: null,
+        skippedQuestions: null,
+        notes: null,
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+      {
+        id: 's-legacy-mcq',
+        userId: 'u1',
+        subjectId: 'bio',
+        examId: null,
+        studyDate: '2026-12-10',
+        durationMinutes: 30,
+        targetQuestions: 30,
+        correctQuestions: 24,
+        wrongQuestions: 6,
+        skippedQuestions: 0,
+        notes: null,
+        createdAt: '2026-12-10T10:00:00Z',
+        updatedAt: '2026-12-10T10:00:00Z',
+      },
+    ];
+
+    const summary = aggregatePeriodSummary(sessions);
+
+    expect(summary.totalStudyMinutes).toBe(90);
+    expect(summary.mcqMinutes).toBe(30);
+    expect(summary.purposeTotals.video).toBe(60);
+    expect(summary.purposeTotals.mcq).toBe(30);
+    expect(summary.metrics.questionsPerHour).toBe(60.0);
+  });
+
+  it('always includes zeroed purposeTotals when no sessions are present', () => {
+    const summary = aggregatePeriodSummary([]);
+
+    expect(summary.totalStudyMinutes).toBe(0);
+    expect(summary.mcqMinutes).toBe(0);
+    expect(summary.purposeTotals).toEqual({
+      mcq: 0,
+      video: 0,
+      notes: 0,
+      revision: 0,
+      custom: 0,
+    });
+  });
 });

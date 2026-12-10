@@ -1,6 +1,7 @@
 import type { DatabaseAdapter } from '@/db/adapter';
-import type { StudyActivityType } from '@/types';
+import type { ActivityBlock, StudyActivityType } from '@/types';
 import type { StudySessionDraft } from '@/types/draft';
+import { parseActivityBlocksJson } from '@/lib/activityBlocks';
 import {
   LOCAL_USER_ID,
   type DraftRepository,
@@ -13,6 +14,7 @@ interface DraftRow {
   exam_id: string | null;
   activity_type: StudyActivityType | null;
   activity_label: string | null;
+  activity_blocks: string | null;
   study_date: string;
   duration_minutes: number;
   target_questions: number | null;
@@ -25,6 +27,10 @@ interface DraftRow {
 }
 
 function mapDraft(row: DraftRow): StudySessionDraft {
+  const activityBlocks: ActivityBlock[] | undefined = parseActivityBlocksJson(
+    row.activity_blocks,
+    { allowIncomplete: true }
+  );
   return {
     id: row.id,
     userId: LOCAL_USER_ID,
@@ -32,6 +38,7 @@ function mapDraft(row: DraftRow): StudySessionDraft {
     examId: row.exam_id,
     activityType: row.activity_type ?? 'question_solving',
     activityLabel: row.activity_label ?? null,
+    ...(activityBlocks ? { activityBlocks } : {}),
     studyDate: row.study_date,
     durationMinutes: row.duration_minutes,
     targetQuestions: row.target_questions,
@@ -74,6 +81,11 @@ export class SqliteDraftRepository implements DraftRepository {
     const now = new Date().toISOString();
     const existing = await this.getById(input.id);
 
+    const blocksJson =
+      input.activityBlocks && input.activityBlocks.length > 0
+        ? JSON.stringify(input.activityBlocks)
+        : null;
+
     if (existing) {
       await this.db.execute(
         `UPDATE session_drafts SET
@@ -81,6 +93,7 @@ export class SqliteDraftRepository implements DraftRepository {
           exam_id = ?,
           activity_type = ?,
           activity_label = ?,
+          activity_blocks = ?,
           study_date = ?,
           duration_minutes = ?,
           target_questions = ?,
@@ -95,6 +108,7 @@ export class SqliteDraftRepository implements DraftRepository {
           input.examId,
           input.activityType ?? 'question_solving',
           input.activityLabel ?? null,
+          blocksJson,
           input.studyDate,
           input.durationMinutes,
           input.targetQuestions,
@@ -109,16 +123,17 @@ export class SqliteDraftRepository implements DraftRepository {
     } else {
       await this.db.execute(
         `INSERT INTO session_drafts (
-          id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
+          id, subject_id, exam_id, activity_type, activity_label, activity_blocks, study_date, duration_minutes,
           target_questions, correct_questions, wrong_questions, skipped_questions,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           input.id,
           input.subjectId,
           input.examId,
           input.activityType ?? 'question_solving',
           input.activityLabel ?? null,
+          blocksJson,
           input.studyDate,
           input.durationMinutes,
           input.targetQuestions,

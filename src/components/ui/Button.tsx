@@ -26,25 +26,25 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium rounded-xl transition-all duration-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100';
+      'inline-flex items-center justify-center font-medium rounded-control transition-colors duration-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer press';
 
     const variants = {
       primary:
-        'clay-button text-white font-semibold',
+        'bg-signal hover:bg-signal-hover active:bg-signal-active text-white font-semibold border border-signal',
       secondary:
-        'bg-surface-elevated/80 backdrop-blur-md text-text-primary hover:bg-[#5C7C89]/25 active:bg-surface border border-white/10 shadow-[0_4px_12px_rgba(1,20,37,0.4),inset_0_1px_1px_rgba(255,255,255,0.15)] hover:border-primary/50',
+        'bg-surface-2 text-ink hover:bg-surface-hover active:bg-surface-1 border border-line hover:border-line-strong',
       outline:
-        'border border-border/80 bg-surface/30 backdrop-blur-md text-text-primary hover:bg-surface hover:border-primary/60 active:bg-surface-subtle shadow-xs',
+        'border border-line-strong bg-transparent text-ink hover:bg-surface-2 hover:border-white/30 active:bg-surface-1',
       ghost:
-        'bg-transparent text-text-secondary hover:text-white hover:bg-white/5 active:bg-white/10',
+        'bg-transparent text-ink-secondary hover:text-ink hover:bg-surface-2 active:bg-surface-hover',
       danger:
-        'bg-gradient-to-b from-rose-500 to-rose-700 text-white font-semibold hover:from-rose-400 hover:to-rose-600 active:from-rose-600 active:to-rose-800 shadow-[0_8px_16px_-4px_rgba(244,63,94,0.35),inset_0_1px_1px_rgba(255,255,255,0.25)]',
+        'bg-signal hover:bg-signal-hover active:bg-signal-active text-white font-semibold border border-signal',
     };
 
     const sizes = {
-      sm: 'text-xs px-2.5 py-1.5 h-8 gap-1.5',
-      md: 'text-sm px-3.5 py-2 h-9 gap-2',
-      lg: 'text-base px-4.5 py-2.5 h-11 gap-2.5',
+      sm: 'text-xs px-3 py-1.5 h-8 gap-1.5',
+      md: 'text-sm px-4 py-2 h-11 gap-2',
+      lg: 'text-base px-5 py-2.5 h-12 gap-2.5',
     };
 
     return (
@@ -82,24 +82,24 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center rounded-md transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-[0.98] motion-reduce:active:scale-100';
+      'inline-flex items-center justify-center rounded-control transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:pointer-events-none cursor-pointer press';
 
     const variants = {
       primary:
-        'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
+        'bg-signal text-white hover:bg-signal-hover active:bg-signal-active',
       secondary:
-        'bg-surface-elevated text-text-primary hover:bg-surface-subtle active:bg-surface border border-border-subtle',
+        'bg-surface-2 text-ink hover:bg-surface-hover active:bg-surface-1 border border-line',
       outline:
-        'border border-border bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface hover:border-border-strong',
+        'border border-line bg-transparent text-ink-secondary hover:text-ink hover:bg-surface-2 hover:border-line-strong',
       ghost:
-        'bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface',
-      danger: 'bg-danger text-danger-foreground hover:bg-red-600',
+        'bg-transparent text-ink-secondary hover:text-ink hover:bg-surface-2',
+      danger: 'bg-signal text-white hover:bg-signal-hover',
     };
 
     const sizes = {
       sm: 'w-8 h-8 text-xs',
-      md: 'w-9 h-9 text-sm',
-      lg: 'w-11 h-11 text-base',
+      md: 'w-11 h-11 text-sm',
+      lg: 'w-12 h-12 text-base',
     };
 
     return (

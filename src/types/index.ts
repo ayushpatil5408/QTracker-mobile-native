@@ -23,6 +23,15 @@ export type StudyActivityType =
   | 'mock_test'
   | 'other';
 
+export type ActivityPurpose = 'mcq' | 'video' | 'notes' | 'revision' | 'custom';
+
+export interface ActivityBlock {
+  id: string;
+  purpose: ActivityPurpose;
+  customLabel?: string | null;
+  minutes: number;
+}
+
 export interface Subject {
   id: string;
   userId: string;
@@ -53,6 +62,7 @@ export interface StudySession {
   examId: string | null; // NULLABLE: A session is valid without an exam
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   studyDate: string; // ISO date string (YYYY-MM-DD)
   durationMinutes: number; // Positive integer
   targetQuestions: number | null;
@@ -139,8 +149,12 @@ export interface DerivedMetrics {
   correctQuestionsPerHour: number | null;
 }
 
+export type PurposeTotals = Record<ActivityPurpose, number>;
+
 export interface PeriodSummary {
   totalStudyMinutes: number;
+  mcqMinutes: number;
+  purposeTotals: PurposeTotals;
   totalSessions: number;
   activeStudyDays: number;
   metrics: DerivedMetrics;
@@ -188,6 +202,7 @@ export interface CreateStudySessionInput {
   examId?: string | null;
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   studyDate: string; // YYYY-MM-DD
   durationMinutes: number;
   targetQuestions?: number | null;
@@ -203,6 +218,7 @@ export interface UpdateStudySessionInput {
   examId?: string | null;
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   studyDate?: string;
   durationMinutes?: number;
   targetQuestions?: number | null;

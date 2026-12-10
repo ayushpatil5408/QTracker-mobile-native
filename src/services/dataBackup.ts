@@ -3,6 +3,17 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { getDatabase, getCurrentSchemaVersion } from '@/db';
 import { clearRepositoryCache } from '@/data/repositories';
+import {
+  hasAnyQuestionCounts,
+  legacyToBlocks,
+  normalizeActivityBlocks,
+  parseActivityBlocksJson,
+  resolveSessionBlocks,
+  sumBlockMinutes,
+  syncLegacyActivityFromBlocks,
+  validateActivityBlocks,
+} from '@/lib/activityBlocks';
+import type { ActivityBlock } from '@/types';
 import { clearPin } from './appLock';
 
 export interface QTrackerBackupData {
@@ -17,7 +28,7 @@ export interface QTrackerBackupData {
 
 export interface QTrackerBackup {
   app: 'QTracker';
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   schemaVersion: number;
   exportedAt: string;
   data: QTrackerBackupData;
@@ -60,7 +71,7 @@ export async function exportBackupObject(): Promise<QTrackerBackup> {
 
   return {
     app: 'QTracker',
-    formatVersion: 1,
+    formatVersion: 2,
     schemaVersion,
     exportedAt: new Date().toISOString(),
     data: {
@@ -82,11 +93,25 @@ export async function exportBackupJson(): Promise<string> {
 
 function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const str = String(value);
+  let str = String(value);
+  // Neutralise spreadsheet formula injection (=, +, -, @, tab, CR)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+function formatActivityBlocksForCsv(blocks: readonly ActivityBlock[]): string {
+  return blocks
+    .map((b) =>
+      b.purpose === 'custom' && b.customLabel?.trim()
+        ? `custom(${b.customLabel.trim()}):${b.minutes}`
+        : `${b.purpose}:${b.minutes}`
+    )
+    .join('|');
 }
 
 export async function exportStudySessionsCsv(): Promise<string> {
@@ -98,6 +123,7 @@ export async function exportStudySessionsCsv(): Promise<string> {
     exam_name: string | null;
     activity_type: string | null;
     activity_label: string | null;
+    activity_blocks: string | null;
     duration_minutes: number;
     target_questions: number | null;
     correct_questions: number | null;
@@ -113,6 +139,7 @@ export async function exportStudySessionsCsv(): Promise<string> {
       e.name AS exam_name,
       ss.activity_type,
       ss.activity_label,
+      ss.activity_blocks,
       ss.duration_minutes,
       ss.target_questions,
       ss.correct_questions,
@@ -140,12 +167,28 @@ export async function exportStudySessionsCsv(): Promise<string> {
     'skipped_questions',
     'notes',
     'created_at',
+    'activity_blocks',
+    'total_minutes',
   ];
 
   const lines = [
     headers.join(','),
-    ...rows.map((r) =>
-      [
+    ...rows.map((r) => {
+      const parsedBlocks = parseActivityBlocksJson(r.activity_blocks);
+      const resolvedBlocks = resolveSessionBlocks({
+        id: r.id,
+        activityBlocks: parsedBlocks,
+        durationMinutes: r.duration_minutes,
+        activityType: r.activity_type,
+        activityLabel: r.activity_label,
+        targetQuestions: r.target_questions,
+        correctQuestions: r.correct_questions,
+        wrongQuestions: r.wrong_questions,
+        skippedQuestions: r.skipped_questions,
+      });
+      const totalMinutes = sumBlockMinutes(resolvedBlocks);
+
+      return [
         r.id,
         r.study_date,
         r.subject_name ?? '',
@@ -159,10 +202,12 @@ export async function exportStudySessionsCsv(): Promise<string> {
         r.skipped_questions ?? '',
         r.notes ?? '',
         r.created_at,
+        formatActivityBlocksForCsv(resolvedBlocks),
+        totalMinutes,
       ]
         .map(escapeCsvCell)
-        .join(',')
-    ),
+        .join(',');
+    }),
   ];
 
   return lines.join('\n');
@@ -210,11 +255,14 @@ export function parseAndValidateBackup(rawJson: string): {
     if (!parsed || typeof parsed !== 'object') {
       return { backup: null, preview: null, error: 'Invalid JSON backup object.' };
     }
-    if (parsed.app !== 'QTracker' || parsed.formatVersion !== 1) {
+    if (
+      parsed.app !== 'QTracker' ||
+      (parsed.formatVersion !== 1 && parsed.formatVersion !== 2)
+    ) {
       return {
         backup: null,
         preview: null,
-        error: 'Unrecognized backup file format. Expected QTracker v1 backup.',
+        error: 'Unrecognized backup file format. Expected QTracker v1 or v2 backup.',
       };
     }
     if (!parsed.data || typeof parsed.data !== 'object') {
@@ -239,7 +287,7 @@ export function parseAndValidateBackup(rawJson: string): {
 
     const normalized: QTrackerBackup = {
       app: 'QTracker',
-      formatVersion: 1,
+      formatVersion: parsed.formatVersion,
       schemaVersion: typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 1,
       exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
       data: {
@@ -284,6 +332,140 @@ export async function restoreBackup(
 ): Promise<void> {
   const db = await getDatabase();
   const { data } = backup;
+
+  // Pre-validate all study_sessions and session_drafts before writing anything.
+  const preparedSessions = data.study_sessions.map((row, index) => {
+    const id = String(row.id ?? '');
+    const label = `study_sessions[${index}] (id: "${id || 'missing'}")`;
+    const duration = Number(row.duration_minutes);
+    if (!Number.isFinite(duration) || Math.round(duration) <= 0) {
+      throw new Error(`${label}: duration_minutes must be greater than zero.`);
+    }
+    const roundedDuration = Math.round(duration);
+    const targetQ = row.target_questions != null ? Number(row.target_questions) : null;
+    const correctQ = row.correct_questions != null ? Number(row.correct_questions) : null;
+    const wrongQ = row.wrong_questions != null ? Number(row.wrong_questions) : null;
+    const skippedQ = row.skipped_questions != null ? Number(row.skipped_questions) : null;
+
+    let blocks: ActivityBlock[];
+    let activityType = String(row.activity_type ?? 'question_solving');
+    let activityLabel = row.activity_label != null ? String(row.activity_label) : null;
+
+    if (row.activity_blocks != null) {
+      let rawBlocks: unknown;
+      if (typeof row.activity_blocks === 'string') {
+        try {
+          rawBlocks = JSON.parse(row.activity_blocks);
+        } catch {
+          throw new Error(`${label}: invalid activity_blocks JSON.`);
+        }
+      } else {
+        rawBlocks = row.activity_blocks;
+      }
+
+      const blockErr = validateActivityBlocks(rawBlocks as ActivityBlock[], {
+        targetQuestions: targetQ,
+        correctQuestions: correctQ,
+        wrongQuestions: wrongQ,
+        skippedQuestions: skippedQ,
+      });
+      if (blockErr) {
+        throw new Error(`${label}: ${blockErr}`);
+      }
+
+      blocks = normalizeActivityBlocks(rawBlocks as ActivityBlock[]);
+      const sum = sumBlockMinutes(blocks);
+      if (sum !== roundedDuration) {
+        throw new Error(
+          `${label}: duration_minutes (${roundedDuration}m) does not match sum of activity_blocks (${sum}m).`
+        );
+      }
+      const synced = syncLegacyActivityFromBlocks(blocks);
+      activityType = synced.activityType;
+      activityLabel = synced.activityLabel;
+    } else {
+      const hasCounts = hasAnyQuestionCounts({
+        targetQuestions: targetQ,
+        correctQuestions: correctQ,
+        wrongQuestions: wrongQ,
+        skippedQuestions: skippedQ,
+      });
+      blocks = legacyToBlocks({
+        durationMinutes: roundedDuration,
+        activityType,
+        activityLabel,
+        hasQuestionCounts: hasCounts,
+        blockId: `imp-${id || index}`,
+      });
+    }
+
+    return {
+      row,
+      id,
+      duration: roundedDuration,
+      targetQ,
+      correctQ,
+      wrongQ,
+      skippedQ,
+      activityType,
+      activityLabel,
+      blocksJson: JSON.stringify(blocks),
+    };
+  });
+
+  const preparedDrafts = data.session_drafts.map((row, index) => {
+    const id = String(row.id ?? '');
+    const label = `session_drafts[${index}] (id: "${id || 'missing'}")`;
+    const duration = Number(row.duration_minutes ?? 0);
+    const roundedDuration = Number.isFinite(duration)
+      ? Math.max(0, Math.round(duration))
+      : 0;
+    const targetQ = row.target_questions != null ? Number(row.target_questions) : null;
+    const correctQ = row.correct_questions != null ? Number(row.correct_questions) : null;
+    const wrongQ = row.wrong_questions != null ? Number(row.wrong_questions) : null;
+    const skippedQ = row.skipped_questions != null ? Number(row.skipped_questions) : null;
+
+    let blocksJson: string | null = null;
+    if (row.activity_blocks != null) {
+      const serialized =
+        typeof row.activity_blocks === 'string'
+          ? row.activity_blocks
+          : JSON.stringify(row.activity_blocks);
+      const parsed = parseActivityBlocksJson(serialized, { allowIncomplete: true });
+      if (!parsed) {
+        throw new Error(`${label}: invalid activity_blocks JSON.`);
+      }
+      blocksJson = JSON.stringify(parsed);
+    } else if (roundedDuration > 0) {
+      const hasCounts = hasAnyQuestionCounts({
+        targetQuestions: targetQ,
+        correctQuestions: correctQ,
+        wrongQuestions: wrongQ,
+        skippedQuestions: skippedQ,
+      });
+      const derived = legacyToBlocks({
+        durationMinutes: roundedDuration,
+        activityType: row.activity_type != null ? String(row.activity_type) : null,
+        activityLabel: row.activity_label != null ? String(row.activity_label) : null,
+        hasQuestionCounts: hasCounts,
+        blockId: `imp-draft-${id || index}`,
+      });
+      blocksJson = JSON.stringify(derived);
+    }
+
+    return {
+      row,
+      id,
+      duration: roundedDuration,
+      targetQ,
+      correctQ,
+      wrongQ,
+      skippedQ,
+      activityType: String(row.activity_type ?? 'question_solving'),
+      activityLabel: row.activity_label != null ? String(row.activity_label) : null,
+      blocksJson,
+    };
+  });
 
   await db.runInTransaction(async () => {
     if (mode === 'replace') {
@@ -342,25 +524,27 @@ export async function restoreBackup(
       );
     }
 
-    for (const row of data.study_sessions) {
+    for (const item of preparedSessions) {
+      const { row } = item;
       await db.execute(
         `${verb} INTO study_sessions (
-          id, subject_id, exam_id, activity_type, activity_label, study_date, duration_minutes,
+          id, subject_id, exam_id, activity_type, activity_label, activity_blocks, study_date, duration_minutes,
           target_questions, correct_questions, wrong_questions, skipped_questions,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          String(row.id),
+          item.id,
           String(row.subject_id),
           row.exam_id != null ? String(row.exam_id) : null,
-          String(row.activity_type ?? 'question_solving'),
-          row.activity_label != null ? String(row.activity_label) : null,
+          item.activityType,
+          item.activityLabel,
+          item.blocksJson,
           String(row.study_date),
-          Number(row.duration_minutes),
-          row.target_questions != null ? Number(row.target_questions) : null,
-          row.correct_questions != null ? Number(row.correct_questions) : null,
-          row.wrong_questions != null ? Number(row.wrong_questions) : null,
-          row.skipped_questions != null ? Number(row.skipped_questions) : null,
+          item.duration,
+          item.targetQ,
+          item.correctQ,
+          item.wrongQ,
+          item.skippedQ,
           row.notes != null ? String(row.notes) : null,
           String(row.created_at ?? new Date().toISOString()),
           String(row.updated_at ?? row.created_at ?? new Date().toISOString()),
@@ -412,23 +596,27 @@ export async function restoreBackup(
       );
     }
 
-    for (const row of data.session_drafts) {
+    for (const item of preparedDrafts) {
+      const { row } = item;
       await db.execute(
         `${verb} INTO session_drafts (
-          id, subject_id, exam_id, study_date, duration_minutes,
+          id, subject_id, exam_id, activity_type, activity_label, activity_blocks, study_date, duration_minutes,
           target_questions, correct_questions, wrong_questions, skipped_questions,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          String(row.id),
+          item.id,
           String(row.subject_id ?? ''),
           row.exam_id != null ? String(row.exam_id) : null,
+          item.activityType,
+          item.activityLabel,
+          item.blocksJson,
           String(row.study_date),
-          Number(row.duration_minutes ?? 0),
-          row.target_questions != null ? Number(row.target_questions) : null,
-          row.correct_questions != null ? Number(row.correct_questions) : null,
-          row.wrong_questions != null ? Number(row.wrong_questions) : null,
-          row.skipped_questions != null ? Number(row.skipped_questions) : null,
+          item.duration,
+          item.targetQ,
+          item.correctQ,
+          item.wrongQ,
+          item.skippedQ,
           String(row.notes ?? ''),
           String(row.created_at ?? new Date().toISOString()),
           String(row.updated_at ?? row.created_at ?? new Date().toISOString()),

@@ -2,12 +2,14 @@ import type { DatabaseAdapter } from '../adapter';
 import type { Migration } from './types';
 import { migration001InitialSchema } from './001_initial_schema';
 import { migration002AddStudyActivityType } from './002_add_study_activity_type';
+import { migration003AddActivityBlocks } from './003_add_activity_blocks';
 
 export type { Migration } from './types';
 
 export const MIGRATIONS: readonly Migration[] = [
   migration001InitialSchema,
   migration002AddStudyActivityType,
+  migration003AddActivityBlocks,
 ];
 
 export interface SchemaVersionRow {

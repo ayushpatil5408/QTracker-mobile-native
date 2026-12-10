@@ -34,7 +34,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           />
           <div
             className={cn(
-              'w-4 h-4 rounded border transition-all duration-fast flex items-center justify-center',
+              'w-4 h-4 rounded border transition-colors duration-fast flex items-center justify-center',
               'border-border group-hover:border-border-strong bg-surface-elevated',
               'peer-checked:bg-primary peer-checked:border-primary',
               'peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background',

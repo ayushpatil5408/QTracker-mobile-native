@@ -34,7 +34,7 @@ export async function initNativeShell(): Promise<void> {
   try {
     await StatusBar.setStyle({ style: Style.Dark });
     if (Capacitor.getPlatform() === 'android') {
-      await StatusBar.setBackgroundColor({ color: '#011425' });
+      await StatusBar.setBackgroundColor({ color: '#000000' });
     }
   } catch {
     // Ignore if unavailable

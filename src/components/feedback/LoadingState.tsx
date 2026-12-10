@@ -16,12 +16,12 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
       role="status"
       aria-live="polite"
       className={cn(
-        'flex flex-col items-center justify-center p-12 text-center text-text-muted my-6 space-y-3',
+        'flex flex-col items-center justify-center p-12 text-center text-ink-muted-aa my-6 space-y-3',
         className
       )}
     >
-      <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      <p className="text-xs sm:text-sm font-medium text-text-secondary">{message}</p>
+      <Loader2 className="w-8 h-8 animate-spin text-ink" />
+      <p className="text-xs sm:text-sm font-medium text-ink-secondary">{message}</p>
     </div>
   );
 };

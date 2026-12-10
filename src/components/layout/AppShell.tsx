@@ -15,9 +15,9 @@ export const AppShell: React.FC = () => {
     if (!Capacitor.isNativePlatform()) return;
 
     const listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-      // Close any open modal/drawer first
+      // Close any open modal/drawer first, ignoring overlays already in closing state
       const openDialog = document.querySelector<HTMLElement>(
-        '[role="dialog"], [aria-modal="true"]'
+        '[role="dialog"]:not([data-state="closed"]), [aria-modal="true"]:not([data-state="closed"])'
       );
       if (openDialog) {
         const closeBtn = openDialog.querySelector<HTMLElement>(
@@ -50,11 +50,11 @@ export const AppShell: React.FC = () => {
   }, [location.pathname, navigate]);
 
   return (
-    <div className="min-h-screen bg-background text-text-primary flex selection:bg-primary/20 selection:text-primary">
+    <div className="h-[100dvh] w-full bg-canvas text-ink flex overflow-hidden selection:bg-signal/25 selection:text-ink">
       {/* Skip to main content link for keyboard & screen reader accessibility */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:shadow-lg focus:outline-none text-xs font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-signal focus:text-white focus:rounded-control focus:outline-none text-xs font-semibold"
       >
         Skip to main content
       </a>
@@ -63,14 +63,16 @@ export const AppShell: React.FC = () => {
       <Sidebar />
 
       {/* Main App Container */}
-      <div className="flex-1 flex flex-col min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <TopNav />
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto outline-none"
+          className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-8 max-w-[1440px] w-full mx-auto outline-none"
         >
-          <Outlet />
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 

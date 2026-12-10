@@ -61,7 +61,7 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
   const hoveredPoint = hoveredIndex !== null ? activePoints[hoveredIndex] : null;
 
   return (
-    <div className={cn('space-y-3 select-none', className)}>
+    <div className={cn('space-y-3 select-none chart-reveal', className)}>
       <div className="relative w-full">
         <svg
           viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
@@ -75,7 +75,7 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
             const volumeVal = Math.round(pct * yVolumeMax);
             const accuracyVal = Math.round(pct * 100);
             return (
-              <g key={pct} className="text-[10px] text-text-muted/60">
+              <g key={pct} className="text-[10px] text-ink-muted-aa">
                 <line
                   x1={paddingLeft}
                   y1={y}
@@ -90,7 +90,7 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
                   x={paddingLeft - 8}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-text-muted text-[10px]"
+                  className="fill-ink-muted-aa text-[10px]"
                 >
                   {volumeVal}
                 </text>
@@ -126,7 +126,7 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
                     height={barH}
                     rx={2}
                     className={cn(
-                      'transition-all duration-fast',
+                      'transition-opacity duration-fast',
                       isHovered ? 'fill-slate-600' : 'fill-slate-700/80'
                     )}
                   />
@@ -152,7 +152,7 @@ export const AccuracyVolumeRelationshipChart: React.FC<AccuracyVolumeRelationshi
                   fill="#8AB2C2"
                   stroke="#011425"
                   strokeWidth="2"
-                  className="transition-all duration-fast"
+                  className="transition-opacity duration-fast"
                 />
               </g>
             );

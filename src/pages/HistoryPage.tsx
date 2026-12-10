@@ -37,6 +37,7 @@ const DEFAULT_FILTERS: HistoryFilters = {
   subjectId: 'all',
   examId: 'all',
   characteristic: 'all',
+  activityPurpose: 'all',
   searchQuery: '',
 };
 
@@ -172,23 +173,26 @@ export const HistoryPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-standard pb-12">
+    <div className="space-y-5 sm:space-y-6 pb-12">
       {/* Cockpit Page Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-border/70">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-line">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+            <span className="label-micro text-ink-muted-aa flex items-center gap-1.5">
+              <span className="signal-dot" aria-hidden="true" />
               Audit Workspace
             </span>
-            <span className="text-border">/</span>
-            <span className="text-xs text-text-muted">Permanent Activity Ledger</span>
+            <span className="text-ink-muted-aa">/</span>
+            <span className="text-xs font-mono text-ink-muted-aa">
+              Permanent Activity Ledger
+            </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">
             Session History
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-2xl">
-            Detailed investigation cockpit for past study sessions. Filter by date, stream, or
-            characteristics, inspect canonical metrics, and correct recorded data.
+          <p className="text-xs sm:text-sm text-ink-muted-aa leading-relaxed max-w-2xl">
+            Detailed investigation cockpit for past study sessions. Filter by date, stream,
+            activity purpose, or characteristics, inspect canonical metrics, and correct recorded data.
           </p>
         </div>
 
@@ -210,7 +214,7 @@ export const HistoryPage: React.FC = () => {
             size="sm"
             leftIcon={<FileSpreadsheet className="w-4 h-4" />}
             disabled
-            title="CSV Export available in Phase 7"
+            title="CSV Export available in Settings"
             className="text-xs"
           >
             Export
@@ -233,7 +237,7 @@ export const HistoryPage: React.FC = () => {
       {errorMessage && (
         <div
           role="alert"
-          className="p-4 rounded-lg bg-danger/10 border border-danger/30 text-rose-400 text-xs sm:text-sm flex items-start justify-between gap-3 animate-in fade-in"
+          className="p-4 rounded-card bg-signal/15 border border-signal/35 text-signal-text text-xs sm:text-sm flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />

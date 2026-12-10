@@ -4,6 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.qtracker.app',
   appName: 'QTracker',
   webDir: 'dist',
+  backgroundColor: '#000000',
   server: {
     androidScheme: 'https',
     iosScheme: 'capacitor',
@@ -12,7 +13,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,
-      backgroundColor: '#011425',
+      backgroundColor: '#000000',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
@@ -21,7 +22,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#011425',
+      backgroundColor: '#000000',
       overlaysWebView: false,
     },
     Keyboard: {

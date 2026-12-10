@@ -27,7 +27,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
       aria-live="polite"
       aria-label="Loading..."
       className={cn(
-        'animate-pulse bg-surface-elevated/70 border border-border-subtle/30',
+        'animate-pulse bg-surface-2 border border-line-subtle',
         variants[variant],
         className
       )}
@@ -43,14 +43,14 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 
 export const KpiSkeleton: React.FC = () => {
   return (
-    <div className="p-5 rounded-lg bg-surface border border-border space-y-3">
+    <div className="p-5 rounded-card surface-card space-y-3">
       <div className="flex justify-between items-center">
         <Skeleton variant="text" className="w-24 h-3" />
         <Skeleton variant="circular" className="w-7 h-7" />
       </div>
       <Skeleton variant="text" className="w-28 h-8" />
       <Skeleton variant="text" className="w-36 h-3" />
-      <div className="pt-2 border-t border-border-subtle/50">
+      <div className="pt-2 border-t border-line">
         <Skeleton variant="text" className="w-20 h-2.5" />
       </div>
     </div>
@@ -61,7 +61,7 @@ export const ChartSkeleton: React.FC<{ height?: string }> = ({ height = 'h-64' }
   return (
     <div
       className={cn(
-        'w-full rounded-lg bg-surface-muted/30 border border-border/70 p-6 flex flex-col justify-between',
+        'w-full rounded-card surface-card p-6 flex flex-col justify-between',
         height
       )}
     >
@@ -79,7 +79,7 @@ export const ChartSkeleton: React.FC<{ height?: string }> = ({ height = 'h-64' }
           <Skeleton variant="rectangular" className="flex-1 h-32" />
         </div>
       </div>
-      <div className="flex justify-between text-xs pt-3 border-t border-border-subtle/60">
+      <div className="flex justify-between text-xs pt-3 border-t border-line">
         <Skeleton variant="text" className="w-16 h-3" />
         <Skeleton variant="text" className="w-16 h-3" />
         <Skeleton variant="text" className="w-16 h-3" />
@@ -92,7 +92,7 @@ export const ChartSkeleton: React.FC<{ height?: string }> = ({ height = 'h-64' }
 export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 4 }) => {
   return (
     <div className="w-full space-y-2">
-      <div className="h-9 px-4 rounded bg-surface-elevated/40 flex items-center justify-between">
+      <div className="h-9 px-4 rounded-control bg-surface-2 flex items-center justify-between">
         <Skeleton variant="text" className="w-20 h-3" />
         <Skeleton variant="text" className="w-24 h-3" />
         <Skeleton variant="text" className="w-16 h-3" />
@@ -101,7 +101,7 @@ export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 4 }) => {
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="h-12 px-4 rounded bg-surface/50 border border-border-subtle/50 flex items-center justify-between"
+          className="h-12 px-4 rounded-control bg-surface-1 border border-line flex items-center justify-between"
         >
           <Skeleton variant="text" className="w-24 h-3.5" />
           <Skeleton variant="text" className="w-28 h-3.5" />

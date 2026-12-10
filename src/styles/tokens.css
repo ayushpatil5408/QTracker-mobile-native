@@ -1,129 +1,160 @@
-/**
- * QTracker Design Tokens
- * Philosophy: "Architectural Intelligence Cockpit"
- * Visual Language: Sculpted Claymorphism & Frosted Glassmorphism Fusion
- * Color Palette:
- *   - Midnight Abyss: #011425 (Deep Atmospheric Canvas Base)
- *   - Petrol Oceanic Teal: #1F4959 (Surfaces, Elevated Panels, Structural Depth)
- *   - Mineral Slate Teal: #5C7C89 (Primary Interactive Accent, Luminous Rim, Midtones)
- *   - Deep Charcoal: #242424 (Substratum Contrast, Dark Floating Elements)
- *   - Crisp Pure White: #FFFFFF (Primary Text, Metrics, Specular Highlights)
- */
+/* ==========================================================================
+   QTracker — "Nothing Telemetry" Design Tokens
+   Single source of truth. Tailwind reads these via var().
+   Existing legacy token names are preserved as aliases for backward compatibility.
+   ========================================================================== */
 
 :root {
-  /* Color Palette — Architectural Petrol & Mineral Teal */
-  --color-background: #011425;
-  --color-surface: rgba(31, 73, 89, 0.35);
-  --color-surface-elevated: rgba(31, 73, 89, 0.55);
-  --color-surface-muted: rgba(1, 20, 37, 0.65);
-  --color-surface-subtle: rgba(92, 124, 137, 0.18);
-  --color-surface-charcoal: rgba(36, 36, 36, 0.7);
+  color-scheme: dark;
 
-  --color-border: rgba(92, 124, 137, 0.32);
-  --color-border-subtle: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(92, 124, 137, 0.65);
+  /* ---- Surfaces: matte, tiered. The step in lightness IS the divider. ---- */
+  --canvas: #000000;
+  --surface-1: #0d0d0d;
+  --surface-2: #141414;
+  --surface-hover: #1c1c1c;
 
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #c8d8e0;
-  --color-text-muted: #8ca3af;
-  --color-text-inverse: #011425;
+  /* ---- Lines ---- */
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.32);
 
-  /* Primary Accent: Mineral Slate Teal (#5C7C89) */
-  --color-primary: #5c7c89;
-  --color-primary-hover: #6d8f9d;
-  --color-primary-active: #4a6773;
-  --color-primary-subtle: rgba(92, 124, 137, 0.22);
-  --color-primary-glow: rgba(92, 124, 137, 0.45);
-  --color-primary-foreground: #ffffff;
+  /* ---- Text ----
+     --text-muted (#71717A) is ~4.3:1 on black: fine for >=18px or decorative only.
+     Use --text-muted-aa (#8B8B94) for any small readable text (>=5.4:1 on #141414). */
+  --text: #ffffff;
+  --text-2: #a1a1aa;
+  --text-muted: #71717a;
+  --text-muted-aa: #8b8b94;
 
-  /* Secondary Accent: Atmospheric Petrol Teal (#1F4959) */
-  --color-accent: #1f4959;
-  --color-accent-subtle: rgba(31, 73, 89, 0.35);
-  --color-accent-foreground: #ffffff;
+  /* ---- Signal Red: the ONLY brand accent ----
+     Fills, dots, indicators, focus. #D71921 is ~4.0:1 on black (passes UI shapes & white-on-red).
+     Red TEXT uses --signal-text (#E82A32, 4.8:1 AA). */
+  --signal: #d71921;
+  --signal-hover: #e82a32;
+  --signal-subtle: rgba(215, 25, 33, 0.14);
+  --signal-text: #e82a32;
+  --signal-glow: 0 0 8px rgba(215, 25, 33, 0.55);
 
-  /* Semantic Feedback States — Harmonized with the Teal/Petrol Palette */
-  --color-success: #34d399;
-  --color-success-subtle: rgba(52, 211, 153, 0.16);
-  --color-success-foreground: #ffffff;
+  /* ---- Data-viz + status semantics: charts, outcome breakdowns, badges ONLY ---- */
+  --data-correct: #34d399;
+  --data-wrong: #d71921;
+  --data-warn: #fbbf24;
+  --data-skipped: #52525b;
 
-  --color-warning: #fbbf24;
-  --color-warning-subtle: rgba(251, 191, 36, 0.16);
-  --color-warning-foreground: #011425;
+  /* ---- Activity purposes (monochrome) ---- */
+  --activity-mcq: #636369;
+  --activity-video: #ffffff;
+  --activity-notes: #a1a1aa;
+  --activity-revision: #3f3f46;
 
-  --color-danger: #f87171;
-  --color-danger-subtle: rgba(248, 113, 113, 0.16);
-  --color-danger-foreground: #ffffff;
+  /* ---- Type ---- */
+  --font-body: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --font-dot: 'Doto Variable', 'Doto', 'JetBrains Mono Variable', monospace;
 
-  --color-info: #5c7c89;
-  --color-info-subtle: rgba(92, 124, 137, 0.22);
-  --color-info-foreground: #ffffff;
+  /* ---- Radii: three values, no in-betweens ---- */
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-pill: 9999px;
 
-  /* Glassmorphism Specific Tokens */
-  --glass-bg: rgba(31, 73, 89, 0.35);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-blur: 20px;
-  --glass-glow: 0 12px 36px -4px rgba(1, 20, 37, 0.75);
+  /* ---- Motion: curves ---- */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-page: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Claymorphism Tactile 3D Tokens */
-  --clay-card-shadow: 0 16px 32px -8px rgba(1, 20, 37, 0.75), 0 4px 12px -2px rgba(1, 20, 37, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 6px 0 rgba(1, 20, 37, 0.4);
-  --clay-panel-shadow: 0 20px 40px -10px rgba(1, 20, 37, 0.85), 0 6px 16px -3px rgba(1, 20, 37, 0.6), inset 0 1px 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 8px 0 rgba(1, 20, 37, 0.5);
-  --clay-btn-shadow: 0 8px 18px -4px rgba(1, 20, 37, 0.6), 0 2px 6px 0 rgba(92, 124, 137, 0.25), inset 0 1px 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 4px 0 rgba(1, 20, 37, 0.4);
-  --clay-btn-hover-shadow: 0 12px 24px -4px rgba(92, 124, 137, 0.4), 0 4px 10px 0 rgba(92, 124, 137, 0.3), inset 0 1px 2px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 4px 0 rgba(1, 20, 37, 0.3);
-  --clay-input-shadow: inset 0 2px 5px 0 rgba(1, 20, 37, 0.7), inset 0 1px 2px 0 rgba(0, 0, 0, 0.5), 0 1px 1px 0 rgba(255, 255, 255, 0.08);
+  /* ---- Motion: durations ---- */
+  --dur-press: 120ms;
+  --dur-hover: 140ms;
+  --dur-tab: 180ms;
+  --dur-page: 200ms;
+  --dur-overlay-in: 220ms;
+  --dur-overlay-out: 150ms;
+  --dur-drawer-in: 320ms;
+  --dur-drawer-out: 220ms;
+  --dur-chart: 350ms;
+  --stagger-step: 40ms;
+  --stagger-max-steps: 5;
+  --dur-reduced-fade: 120ms;
 
-  /* Typography Scales */
-  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-numeric: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
+  /* ---- Layout ---- */
+  --content-max: 1440px;
+  --tap-min: 44px;
 
-  --font-size-display: 2rem; /* 32px */
-  --font-size-heading: 1.5rem; /* 24px */
-  --font-size-subheading: 1.125rem; /* 18px */
-  --font-size-body: 0.875rem; /* 14px */
-  --font-size-label: 0.75rem; /* 12px */
-  --font-size-caption: 0.6875rem; /* 11px */
-  --font-size-kpi: 2.25rem; /* 36px */
+  /* ========================================================================
+     Legacy Token Aliases (preserve existing component & Tailwind classes)
+     ======================================================================== */
+  --color-background: var(--canvas);
+  --color-surface: var(--surface-1);
+  --color-surface-elevated: var(--surface-2);
+  --color-surface-muted: var(--surface-2);
+  --color-surface-subtle: var(--surface-hover);
+  --color-surface-charcoal: var(--surface-2);
 
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
+  --color-border: var(--line);
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-border-strong: var(--line-strong);
 
-  /* Spacing Rhythm (4, 8, 12, 16, 20, 24, 32, 40, 48, 64) */
-  --space-1: 0.25rem; /* 4px */
-  --space-2: 0.5rem; /* 8px */
-  --space-3: 0.75rem; /* 12px */
-  --space-4: 1rem; /* 16px */
-  --space-5: 1.25rem; /* 20px */
-  --space-6: 1.5rem; /* 24px */
-  --space-8: 2rem; /* 32px */
-  --space-10: 2.5rem; /* 40px */
-  --space-12: 3rem; /* 48px */
-  --space-16: 4rem; /* 64px */
+  --color-text-primary: var(--text);
+  --color-text-secondary: var(--text-2);
+  --color-text-muted: var(--text-muted-aa);
+  --color-text-inverse: var(--canvas);
 
-  /* Radius System (Soft Pillowy Curves) */
+  --color-primary: var(--signal);
+  --color-primary-hover: var(--signal-hover);
+  --color-primary-active: #b8141b;
+  --color-primary-subtle: var(--signal-subtle);
+  --color-primary-glow: rgba(215, 25, 33, 0.35);
+  --color-primary-foreground: var(--text);
+
+  --color-accent: var(--surface-2);
+  --color-accent-subtle: rgba(255, 255, 255, 0.08);
+  --color-accent-foreground: var(--text);
+
+  --color-success: var(--data-correct);
+  --color-success-subtle: rgba(52, 211, 153, 0.14);
+  --color-success-foreground: var(--text);
+
+  --color-warning: var(--data-warn);
+  --color-warning-subtle: rgba(251, 191, 36, 0.14);
+  --color-warning-foreground: var(--canvas);
+
+  --color-danger: var(--signal-text);
+  --color-danger-subtle: var(--signal-subtle);
+  --color-danger-foreground: var(--text);
+
+  --color-info: var(--text-2);
+  --color-info-subtle: rgba(161, 161, 170, 0.14);
+  --color-info-foreground: var(--text);
+
+  --font-sans: var(--font-body);
+  --font-numeric: var(--font-dot);
+  --font-size-display: 2rem;
+  --font-size-heading: 1.5rem;
+  --font-size-subheading: 1.125rem;
+  --font-size-body: 0.9375rem;
+  --font-size-label: 0.75rem;
+  --font-size-caption: 0.6875rem;
+  --font-size-kpi: 2.25rem;
+
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 26px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
 
-  /* Elevation & Subtle Depth */
-  --shadow-xs: 0 2px 4px 0 rgba(1, 20, 37, 0.4);
-  --shadow-sm: 0 4px 12px -2px rgba(1, 20, 37, 0.5);
-  --shadow-md: 0 10px 24px -4px rgba(1, 20, 37, 0.65);
-  --shadow-lg: 0 18px 36px -6px rgba(1, 20, 37, 0.75);
-  --shadow-glow: 0 0 20px -3px rgba(92, 124, 137, 0.35);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-glow: none;
 
-  /* Motion & Transitions */
-  --motion-fast: 140ms;
-  --motion-standard: 220ms;
-  --motion-slow: 320ms;
-  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-fast: var(--dur-hover);
+  --motion-standard: var(--dur-page);
+  --motion-slow: var(--dur-drawer-in);
+  --motion-ease: var(--ease-page);
 }
 
-/* Reduced motion preference compliance */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-fast: 0ms;

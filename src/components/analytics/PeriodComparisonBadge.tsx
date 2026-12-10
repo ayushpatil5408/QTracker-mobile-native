@@ -91,21 +91,21 @@ export const PeriodComparisonBadge: React.FC<PeriodComparisonBadgeProps> = ({
   }
 
   const textColor = isNeutral
-    ? 'text-text-muted'
+    ? 'text-ink-muted-aa'
     : isPositive
-    ? 'text-emerald-400'
-    : 'text-rose-400';
+    ? 'text-data-correct'
+    : 'text-signal-text';
 
   const bgColor = isNeutral
-    ? 'bg-surface-elevated/40 border-border/40'
+    ? 'bg-surface-2 border-line'
     : isPositive
-    ? 'bg-emerald-500/15 border-emerald-500/25'
-    : 'bg-rose-500/15 border-rose-500/25';
+    ? 'bg-data-correct/10 border-data-correct/30'
+    : 'bg-signal/15 border-signal/35';
 
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-numeric font-semibold backdrop-blur-md border shadow-2xs transition-all',
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-pill text-[11px] font-mono font-semibold border transition-colors',
         bgColor,
         textColor,
         className

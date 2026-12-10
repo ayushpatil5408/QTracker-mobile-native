@@ -60,7 +60,7 @@ export const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({
       >
         <div
           className={cn(
-            'h-full rounded-full transition-all duration-slow ease-out',
+            'h-full rounded-full transition-opacity duration-slow ease-out',
             variants[variant]
           )}
           style={{ width: `${percentage}%` }}

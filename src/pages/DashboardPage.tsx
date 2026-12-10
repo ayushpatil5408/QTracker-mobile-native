@@ -19,8 +19,11 @@ import {
   PeriodComparisonBadge,
 } from '@/components/analytics';
 import { ActivityBreakdownCard } from '@/components/analytics/ActivityBreakdownCard';
+import { ActivityPurposeBadge } from '@/components/sessions/ActivityPurposeBadge';
+import { ACTIVITY_PURPOSES } from '@/components/sessions/activityPurposeOptions';
 import { formatDuration, formatPercentage } from '@/lib/formatters';
 import { calculateAttempted, calculateAccuracy } from '@/lib/metrics';
+import { isQuestionSession, resolveSessionBlocks } from '@/lib/activityBlocks';
 import {
   listStudySessions,
   listSubjects,
@@ -67,7 +70,6 @@ export const DashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Contextual academic greeting based on local time
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -82,7 +84,6 @@ export const DashboardPage: React.FC = () => {
     year: 'numeric',
   }).format(new Date());
 
-  // Load subject/exam stream context once
   useEffect(() => {
     let isMounted = true;
     async function loadStreams() {
@@ -100,7 +101,6 @@ export const DashboardPage: React.FC = () => {
     };
   }, []);
 
-  // Fetch all sessions to compute window analytics & period comparisons locally
   const loadDashboardData = useCallback(async (isMountedRef?: { current: boolean }) => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -118,7 +118,6 @@ export const DashboardPage: React.FC = () => {
       const retrieved = sessionsRes.data ?? [];
       setAllSessions(retrieved);
 
-      // Trigger non-blocking alert evaluation and refresh observations if new alerts were generated
       processAndPersistAlerts(retrieved)
         .then((alertRes) => {
           if (alertRes.data && alertRes.data.length > 0) {
@@ -154,7 +153,6 @@ export const DashboardPage: React.FC = () => {
     };
   }, [loadDashboardData]);
 
-  // Map activeWindow tab ID to AnalyticsTimeWindow
   const mappedTimeWindow: AnalyticsTimeWindow = useMemo(() => {
     if (activeWindow === 'week') return '7d';
     if (activeWindow === 'month') return '30d';
@@ -162,7 +160,6 @@ export const DashboardPage: React.FC = () => {
     return 'all_time';
   }, [activeWindow]);
 
-  // Compute canonical analytics across the selected window using the analytics engine
   const analyticsResult = useMemo(() => {
     return computeAnalytics(allSessions, { timeWindow: mappedTimeWindow });
   }, [allSessions, mappedTimeWindow]);
@@ -175,59 +172,75 @@ export const DashboardPage: React.FC = () => {
   const { summary, comparison, outcomeTotals, hasAnySessions } = analyticsResult;
   const recentSessions = allSessions.slice(0, 5);
 
-  // Derive stat comparison trends
-  const studyTimeTrend = comparison.hasComparison && comparison.studyTimeChangePercent !== null
-    ? {
-        direction: (comparison.studyTimeChangePercent > 0
-          ? 'up'
-          : comparison.studyTimeChangePercent < 0
-          ? 'down'
-          : 'neutral') as 'up' | 'down' | 'neutral',
-        label: `${comparison.studyTimeChangePercent > 0 ? '+' : ''}${comparison.studyTimeChangePercent}% vs prior period`,
-      }
-    : undefined;
+  const studyTimeSplitLine = useMemo(() => {
+    if (!hasAnySessions || summary.totalStudyMinutes === 0) {
+      return 'No study recorded in period';
+    }
+    const parts = ACTIVITY_PURPOSES.filter((p) => summary.purposeTotals[p.id] > 0).map(
+      (p) => `${p.shortLabel} ${formatDuration(summary.purposeTotals[p.id])}`
+    );
+    if (parts.length > 0) {
+      return parts.join(' · ');
+    }
+    return `${summary.totalSessions} session${summary.totalSessions === 1 ? '' : 's'} recorded`;
+  }, [hasAnySessions, summary.purposeTotals, summary.totalSessions, summary.totalStudyMinutes]);
 
-  const questionsTrend = comparison.hasComparison && comparison.questionsChangePercent !== null
-    ? {
-        direction: (comparison.questionsChangePercent > 0
-          ? 'up'
-          : comparison.questionsChangePercent < 0
-          ? 'down'
-          : 'neutral') as 'up' | 'down' | 'neutral',
-        label: `${comparison.questionsChangePercent > 0 ? '+' : ''}${comparison.questionsChangePercent}% vs prior period`,
-      }
-    : undefined;
+  const studyTimeTrend =
+    comparison.hasComparison && comparison.studyTimeChangePercent !== null
+      ? {
+          direction: (comparison.studyTimeChangePercent > 0
+            ? 'up'
+            : comparison.studyTimeChangePercent < 0
+              ? 'down'
+              : 'neutral') as 'up' | 'down' | 'neutral',
+          label: `${comparison.studyTimeChangePercent > 0 ? '+' : ''}${comparison.studyTimeChangePercent}% vs prior period`,
+        }
+      : undefined;
 
-  const accuracyTrend = comparison.hasComparison && comparison.accuracyChangePp !== null
-    ? {
-        direction: (comparison.accuracyChangePp > 0
-          ? 'up'
-          : comparison.accuracyChangePp < 0
-          ? 'down'
-          : 'neutral') as 'up' | 'down' | 'neutral',
-        label: `${comparison.accuracyChangePp > 0 ? '+' : ''}${comparison.accuracyChangePp} pp vs prior period`,
-      }
-    : undefined;
+  const questionsTrend =
+    comparison.hasComparison && comparison.questionsChangePercent !== null
+      ? {
+          direction: (comparison.questionsChangePercent > 0
+            ? 'up'
+            : comparison.questionsChangePercent < 0
+              ? 'down'
+              : 'neutral') as 'up' | 'down' | 'neutral',
+          label: `${comparison.questionsChangePercent > 0 ? '+' : ''}${comparison.questionsChangePercent}% vs prior period`,
+        }
+      : undefined;
+
+  const accuracyTrend =
+    comparison.hasComparison && comparison.accuracyChangePp !== null
+      ? {
+          direction: (comparison.accuracyChangePp > 0
+            ? 'up'
+            : comparison.accuracyChangePp < 0
+              ? 'down'
+              : 'neutral') as 'up' | 'down' | 'neutral',
+          label: `${comparison.accuracyChangePp > 0 ? '+' : ''}${comparison.accuracyChangePp} pp vs prior period`,
+        }
+      : undefined;
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-standard">
+    <div className="space-y-6 sm:space-y-8">
       {/* Dashboard Cockpit Header */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-white/[0.08]">
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-line">
         <div className="space-y-2">
-          <div className="flex items-center gap-2.5">
-            <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-[#5C7C89]/25 border border-[#5C7C89]/40 text-white shadow-[0_2px_8px_rgba(1,20,37,0.4),inset_0_1px_1px_rgba(255,255,255,0.2)]">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill label-micro bg-surface-2 border border-line-strong text-ink">
+              <span className="signal-dot" aria-hidden="true" />
               Cockpit Live
             </span>
-            <span className="text-[#5C7C89]/40">/</span>
-            <span className="text-xs text-text-muted flex items-center gap-1 font-medium">
-              <Calendar className="w-3.5 h-3.5 text-primary/70" />
+            <span className="text-ink-muted-aa">/</span>
+            <span className="text-xs font-mono text-ink-muted-aa flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-ink-muted-aa" />
               {todayFormatted}
             </span>
           </div>
-          <h1 className="font-heading text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-white to-[#c8d8e0] bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-ink">
             {getGreeting()}, Aspirant
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary max-w-xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-muted-aa max-w-xl leading-relaxed">
             Your personal academic performance cockpit. Real-time study time measurement,
             question outcome metrics, and objective baseline monitoring.
           </p>
@@ -239,7 +252,7 @@ export const DashboardPage: React.FC = () => {
               variant="primary"
               size="md"
               leftIcon={<PlusCircle className="w-4 h-4" />}
-              className="shadow-sm font-semibold"
+              className="font-semibold"
             >
               Log Study Session
             </Button>
@@ -251,7 +264,7 @@ export const DashboardPage: React.FC = () => {
       {errorMessage && (
         <div
           role="alert"
-          className="p-4 rounded-lg bg-danger/10 border border-danger/30 text-rose-400 text-xs sm:text-sm flex items-start justify-between gap-3"
+          className="p-4 rounded-card bg-signal/15 border border-signal/35 text-signal-text text-xs sm:text-sm flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -269,7 +282,7 @@ export const DashboardPage: React.FC = () => {
       {/* KPI Performance Metrics Section */}
       <section aria-label="Key Performance Indicators" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+          <h2 className="label-micro text-ink-muted-aa">
             Academic Metrics ({TIME_WINDOWS.find((w) => w.value === activeWindow)?.label})
           </h2>
           <Badge variant="outline" size="sm">
@@ -277,15 +290,11 @@ export const DashboardPage: React.FC = () => {
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Stat
             label="Study Time"
             value={hasAnySessions ? formatDuration(summary.totalStudyMinutes) : '0m'}
-            subValue={
-              hasAnySessions
-                ? `${summary.totalSessions} session${summary.totalSessions === 1 ? '' : 's'} recorded`
-                : 'No study recorded in period'
-            }
+            subValue={studyTimeSplitLine}
             trend={studyTimeTrend}
             icon={<Clock className="w-4 h-4" />}
             isEmpty={!hasAnySessions || summary.totalStudyMinutes === 0}
@@ -328,12 +337,12 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Analysis Grid (2 Columns: Left = Trend & History, Right = Alerts & Subjects) */}
+      {/* Main Analysis Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* Left Column (2 Cols) */}
         <div className="lg:col-span-2 space-y-6 sm:space-y-8">
           {/* Performance Trend Area */}
-          <Card variant="glass">
+          <Card>
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle>Performance Trend</CardTitle>
@@ -342,15 +351,15 @@ export const DashboardPage: React.FC = () => {
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex bg-surface-muted p-0.5 rounded-md border border-border">
+                <div className="flex bg-surface-2 p-0.5 rounded-pill border border-line">
                   <button
                     type="button"
                     onClick={() => setTrendMetric('accuracy')}
                     className={cn(
-                      'px-2.5 py-1 text-xs font-medium rounded transition-all',
+                      'px-3 py-1 text-xs font-medium rounded-pill transition-colors press',
                       trendMetric === 'accuracy'
-                        ? 'bg-primary text-text-inverse font-semibold shadow-xs'
-                        : 'text-text-muted hover:text-text-primary'
+                        ? 'bg-surface-hover text-ink font-semibold border border-line-strong'
+                        : 'text-ink-muted-aa hover:text-ink'
                     )}
                   >
                     Accuracy
@@ -359,10 +368,10 @@ export const DashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => setTrendMetric('studyTime')}
                     className={cn(
-                      'px-2.5 py-1 text-xs font-medium rounded transition-all',
+                      'px-3 py-1 text-xs font-medium rounded-pill transition-colors press',
                       trendMetric === 'studyTime'
-                        ? 'bg-primary text-text-inverse font-semibold shadow-xs'
-                        : 'text-text-muted hover:text-text-primary'
+                        ? 'bg-surface-hover text-ink font-semibold border border-line-strong'
+                        : 'text-ink-muted-aa hover:text-ink'
                     )}
                   >
                     Duration
@@ -380,13 +389,13 @@ export const DashboardPage: React.FC = () => {
               {hasAnySessions ? (
                 <>
                   {/* Summary Metric Strip */}
-                  <div className="grid grid-cols-3 gap-3 p-3 rounded-lg border border-border/70 bg-surface-muted/30">
+                  <div className="grid grid-cols-3 gap-3 p-3.5 rounded-control border border-line bg-surface-2/60">
                     <div>
-                      <span className="text-[11px] font-semibold text-text-muted block uppercase tracking-wider">
+                      <span className="label-micro text-ink-muted-aa block">
                         Active Days
                       </span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xl font-bold font-mono text-primary">
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xl font-dot text-ink num">
                           {summary.activeStudyDays}
                         </span>
                         <PeriodComparisonBadge
@@ -397,21 +406,21 @@ export const DashboardPage: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-text-muted block uppercase tracking-wider">
+                      <span className="label-micro text-ink-muted-aa block">
                         Velocity
                       </span>
-                      <span className="text-xl font-bold font-mono text-accent mt-0.5 block">
+                      <span className="text-xl font-dot text-ink num mt-1 block">
                         {summary.metrics.questionsPerHour != null
                           ? `${summary.metrics.questionsPerHour}/hr`
                           : 'N/A'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] font-semibold text-text-muted block uppercase tracking-wider">
+                      <span className="label-micro text-ink-muted-aa block">
                         Total Effort
                       </span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xl font-bold font-mono text-emerald-400">
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xl font-dot text-data-correct num">
                           {formatDuration(summary.totalStudyMinutes)}
                         </span>
                         <PeriodComparisonBadge
@@ -423,8 +432,8 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Real Chart Canvas */}
-                  <div className="p-3 rounded-lg border border-border/80 bg-surface-muted/20">
+                  {/* Chart Canvas */}
+                  <div className="p-3 rounded-control border border-line bg-canvas/50">
                     {trendMetric === 'accuracy' ? (
                       <AccuracyTrendChart
                         points={analyticsResult.trendPoints}
@@ -439,14 +448,14 @@ export const DashboardPage: React.FC = () => {
                   </div>
 
                   {/* Observational Context Footer */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-text-muted gap-2 pt-2 border-t border-border/60">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-ink-muted-aa gap-2 pt-2 border-t border-line">
                     <span>
                       Aggregated across {summary.totalSessions} valid session
                       {summary.totalSessions === 1 ? '' : 's'}. Weighted canonical metrics.
                     </span>
                     <Link
                       to={ROUTES.ANALYTICS}
-                      className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                      className="text-ink hover:underline font-medium inline-flex items-center gap-1"
                     >
                       <span>Deep Longitudinal Analysis</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -480,16 +489,16 @@ export const DashboardPage: React.FC = () => {
           <ActivityBreakdownCard sessions={currentPeriodSessions} />
 
           {/* Recent Activity Section */}
-          <Card variant="glass">
+          <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary shadow-2xs">
+                <div className="p-2 rounded-control bg-surface-2 border border-line text-ink">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div>
                   <CardTitle>Recent Activity</CardTitle>
                   <CardDescription>
-                    Latest chronological study sessions from persistent database
+                    Latest chronological study sessions from local SQLite database
                   </CardDescription>
                 </div>
               </div>
@@ -505,21 +514,22 @@ export const DashboardPage: React.FC = () => {
               </Link>
             </CardHeader>
             <CardContent>
-              <div className="rounded-xl border border-white/[0.06] overflow-hidden">
-                <div className="grid grid-cols-5 gap-2 px-4 py-2.5 bg-surface-muted/30 backdrop-blur-sm border-b border-white/[0.06] text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              <div className="rounded-control border border-line overflow-x-auto">
+                <div className="min-w-[540px]">
+                <div className="grid grid-cols-5 gap-2 px-4 py-2.5 bg-surface-2 border-b border-line label-micro text-ink-muted-aa">
                   <span>Date</span>
-                  <span>Subject</span>
+                  <span>Subject &amp; Purpose</span>
                   <span>Exam Stream</span>
                   <span>Duration</span>
                   <span className="text-right">Accuracy</span>
                 </div>
                 {isLoading ? (
-                  <div className="p-8 text-center text-xs text-text-muted flex justify-center items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                  <div className="p-8 text-center text-xs text-ink-muted-aa flex justify-center items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-ink" />
                     Loading recent sessions...
                   </div>
                 ) : recentSessions.length === 0 ? (
-                  <div className="p-6 bg-surface/30">
+                  <div className="p-6 bg-surface-1">
                     <EmptyState
                       icon={<BookOpen className="w-5 h-5 stroke-[1.5]" />}
                       title="No Study Sessions Yet"
@@ -536,51 +546,68 @@ export const DashboardPage: React.FC = () => {
                     />
                   </div>
                 ) : (
-                  <div className="divide-y divide-white/[0.05] bg-surface/30">
+                  <div className="divide-y divide-line bg-surface-1">
                     {recentSessions.map((session) => {
+                      const blocks = resolveSessionBlocks(session);
+                      const hasMcq = isQuestionSession(session);
                       const correct = session.correctQuestions ?? 0;
                       const wrong = session.wrongQuestions ?? 0;
                       const attempted = calculateAttempted(correct, wrong);
-                      const accuracy = calculateAccuracy(correct, attempted);
+                      const accuracy = hasMcq ? calculateAccuracy(correct, attempted) : null;
 
                       return (
                         <div
                           key={session.id}
-                          className="grid grid-cols-5 gap-2 px-4 py-3 text-xs items-center hover:bg-white/[0.03] transition-colors"
+                          className="grid grid-cols-5 gap-2 px-4 py-3 text-xs items-center hover:bg-surface-2/60 transition-colors"
                         >
-                          <span className="font-numeric text-text-primary">
+                          <span className="font-mono text-ink-secondary">
                             {session.studyDate}
                           </span>
-                          <span className="font-medium text-text-primary truncate">
-                            {session.subject?.name ?? 'General'}
-                          </span>
-                          <span className="text-text-secondary truncate">
+                          <div className="min-w-0 space-y-1">
+                            <span
+                              title={session.subject?.name ?? 'General'}
+                              className="font-medium text-ink truncate block"
+                            >
+                              {session.subject?.name ?? 'General'}
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {blocks.map((block) => (
+                                <ActivityPurposeBadge
+                                  key={block.id}
+                                  purpose={block.purpose}
+                                  customLabel={block.customLabel}
+                                  compact={true}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <span className="text-ink-secondary truncate">
                             {session.exam?.name ? (
                               <Badge variant="outline" size="sm">
                                 {session.exam.name}
                               </Badge>
                             ) : (
-                              <span className="text-text-muted">No Exam</span>
+                              <span className="text-ink-muted-aa">No Exam</span>
                             )}
                           </span>
-                          <span className="font-numeric text-text-primary">
+                          <span className="font-mono text-ink num">
                             {formatDuration(session.durationMinutes)}
                           </span>
-                          <span className="text-right font-numeric font-semibold">
+                          <span className="text-right font-mono font-semibold num">
                             {accuracy !== null ? (
                               <span
                                 className={
                                   accuracy >= 75
-                                    ? 'text-emerald-400'
+                                    ? 'text-data-correct'
                                     : accuracy >= 50
-                                      ? 'text-amber-400'
-                                      : 'text-rose-400'
+                                      ? 'text-data-skipped'
+                                      : 'text-signal-text'
                                 }
                               >
                                 {formatPercentage(accuracy)}
                               </span>
                             ) : (
-                              <span className="text-text-muted font-sans font-normal">N/A</span>
+                              <span className="text-ink-muted-aa font-normal">—</span>
                             )}
                           </span>
                         </div>
@@ -588,18 +615,18 @@ export const DashboardPage: React.FC = () => {
                     })}
                   </div>
                 )}
+                </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Right Column: Performance Alerts & Subject/Exam Context (1 Col) */}
+        {/* Right Column: Performance Alerts & Subject/Exam Context */}
         <div className="space-y-6 sm:space-y-8">
-          {/* Performance Alerts Section */}
-          <Card variant="glass">
+          <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 shadow-2xs">
+                <div className="p-2 rounded-control bg-signal/15 border border-signal/35 text-signal-text">
                   <ShieldAlert className="w-4 h-4" />
                 </div>
                 <div>
@@ -609,7 +636,7 @@ export const DashboardPage: React.FC = () => {
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="outline" size="sm" className="font-numeric">
+              <Badge variant="outline" size="sm" className="font-mono">
                 {notifications.filter((n) => !n.readAt).length > 0
                   ? `${notifications.filter((n) => !n.readAt).length} Unread`
                   : 'Baseline Normal'}
@@ -626,16 +653,16 @@ export const DashboardPage: React.FC = () => {
                       <div
                         key={notif.id}
                         className={cn(
-                          'p-3 rounded-md border text-xs space-y-1.5 transition-colors',
+                          'p-3 rounded-control border text-xs space-y-1.5 transition-colors',
                           isUnread
-                            ? 'bg-surface-elevated/70 border-primary/40'
-                            : 'bg-surface-muted/30 border-border/60'
+                            ? 'bg-surface-2 border-line-strong'
+                            : 'bg-surface-1 border-line'
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-1.5 font-semibold text-text-primary">
+                          <div className="flex items-center gap-1.5 font-semibold text-ink">
                             {isUnread && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                              <span className="signal-dot shrink-0" aria-hidden="true" />
                             )}
                             <span>{notif.title}</span>
                           </div>
@@ -643,7 +670,7 @@ export const DashboardPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleMarkObservationRead(notif.id)}
-                              className="text-[10px] text-text-muted hover:text-primary transition-colors flex items-center gap-0.5 shrink-0"
+                              className="text-[10px] text-ink-muted-aa hover:text-ink transition-colors flex items-center gap-0.5 shrink-0"
                               title="Mark as read"
                             >
                               <Check className="w-3 h-3" />
@@ -652,11 +679,11 @@ export const DashboardPage: React.FC = () => {
                           )}
                         </div>
 
-                        <p className="text-[11px] text-text-secondary leading-relaxed">
+                        <p className="text-[11px] text-ink-secondary leading-relaxed">
                           {parsed.displayText}
                         </p>
 
-                        <div className="flex items-center justify-between text-[10px] text-text-muted/80 pt-1 font-mono">
+                        <div className="flex items-center justify-between text-[10px] text-ink-muted-aa pt-1 font-mono">
                           <span>{notif.relatedDate || notif.createdAt.split('T')[0]}</span>
                           <span className="capitalize">{notif.severity}</span>
                         </div>
@@ -665,13 +692,13 @@ export const DashboardPage: React.FC = () => {
                   })}
 
                   <div className="pt-1 flex items-center justify-between text-[11px]">
-                    <span className="text-text-muted">
+                    <span className="text-ink-muted-aa">
                       Showing latest {Math.min(3, notifications.length)} of {notifications.length} observation
                       {notifications.length === 1 ? '' : 's'}
                     </span>
                     <Link
                       to={ROUTES.INBOX}
-                      className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                      className="text-ink hover:underline font-medium inline-flex items-center gap-1"
                     >
                       <span>Full Inbox</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -680,7 +707,7 @@ export const DashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <EmptyState
-                  icon={<ShieldAlert className="w-5 h-5 text-text-muted" />}
+                  icon={<ShieldAlert className="w-5 h-5 text-ink-muted-aa" />}
                   title="No Performance Alerts"
                   description="Statistically significant declines in accuracy (≥8 percentage points) or study volume (≥25% drop) will appear here once baseline data is established."
                   compact={true}
@@ -688,12 +715,12 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
-              <div className="p-3 rounded-md bg-surface-muted/50 border border-border-subtle/80 text-[11px] text-text-secondary space-y-1">
-                <div className="font-semibold text-text-primary flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <div className="p-3 rounded-control bg-surface-2 border border-line text-[11px] text-ink-secondary space-y-1">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-data-correct" />
                   Objective Monitoring Policy
                 </div>
-                <p className="text-text-muted leading-relaxed">
+                <p className="text-ink-muted-aa leading-relaxed">
                   QTracker observes and reports genuine shifts. It does not manufacture
                   daily alerts or unsolicited study advice.
                 </p>
@@ -701,11 +728,10 @@ export const DashboardPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          {/* Quick Subject & Exam Context (Optional Exam Rule Preserved) */}
-          <Card variant="glass">
+          <Card>
             <CardHeader>
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 shadow-2xs">
+                <div className="p-2 rounded-control bg-surface-2 border border-line text-ink">
                   <Award className="w-4 h-4" />
                 </div>
                 <div>
@@ -717,25 +743,24 @@ export const DashboardPage: React.FC = () => {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Subjects */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="label-micro text-ink-muted-aa">
                     Core Subjects ({subjects.length})
                   </span>
                   <Link
                     to={ROUTES.LOG_SESSION}
-                    className="text-primary hover:underline text-[11px] font-medium"
+                    className="text-ink hover:underline text-[11px] font-medium"
                   >
                     + Add
                   </Link>
                 </div>
                 {subjects.length === 0 ? (
-                  <div className="p-3 rounded-md bg-surface-muted/40 border border-border-subtle/60 text-xs text-text-muted flex items-center justify-between">
+                  <div className="p-3 rounded-control bg-surface-2 border border-line text-xs text-ink-muted-aa flex items-center justify-between">
                     <span>No subjects registered</span>
                     <Link
                       to={ROUTES.LOG_SESSION}
-                      className="text-primary hover:underline text-[11px] font-medium"
+                      className="text-ink hover:underline text-[11px] font-medium"
                     >
                       Create
                     </Link>
@@ -743,7 +768,13 @@ export const DashboardPage: React.FC = () => {
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {subjects.map((sub) => (
-                      <Badge key={sub.id} variant="primary" size="sm">
+                      <Badge
+                        key={sub.id}
+                        variant="default"
+                        size="sm"
+                        title={sub.name}
+                        className="max-w-full truncate"
+                      >
                         {sub.name}
                       </Badge>
                     ))}
@@ -751,31 +782,30 @@ export const DashboardPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Exams — Strictly Optional Notice */}
-              <div className="space-y-2 pt-2 border-t border-border-subtle/60">
+              <div className="space-y-2 pt-2 border-t border-line">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="label-micro text-ink-muted-aa">
                     Exam Profiles ({exams.length})
                   </span>
-                  <Badge variant="default" size="sm">
+                  <Badge variant="outline" size="sm">
                     Optional
                   </Badge>
                 </div>
                 {exams.length === 0 ? (
-                  <div className="p-3 rounded-md bg-surface-muted/40 border border-border-subtle/60 text-xs text-text-muted flex items-center justify-between">
+                  <div className="p-3 rounded-control bg-surface-2 border border-line text-xs text-ink-muted-aa flex items-center justify-between">
                     <span>General Study (No Exam)</span>
-                    <Award className="w-4 h-4 text-text-muted" />
+                    <Award className="w-4 h-4 text-ink-muted-aa" />
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {exams.map((ex) => (
-                      <Badge key={ex.id} variant="primary" size="sm">
+                      <Badge key={ex.id} variant="default" size="sm">
                         {ex.name}
                       </Badge>
                     ))}
                   </div>
                 )}
-                <p className="text-[10px] text-text-muted/80">
+                <p className="text-[10px] text-ink-muted-aa">
                   Exams are never mandatory in QTracker. Sessions remain valid as general
                   academic work.
                 </p>

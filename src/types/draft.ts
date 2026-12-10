@@ -7,7 +7,7 @@
  * must NEVER be counted in Dashboard, Analytics, or History until explicitly saved.
  */
 
-import type { StudyActivityType } from './index';
+import type { ActivityBlock, StudyActivityType } from './index';
 
 export interface StudySessionDraft {
   id: string;
@@ -17,6 +17,7 @@ export interface StudySessionDraft {
   examId: string | null;
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   durationMinutes: number;
   targetQuestions: number | null;
   correctQuestions: number | null;
@@ -36,6 +37,7 @@ export type StudySessionDraftInput = {
   examId?: string | null;
   activityType?: StudyActivityType;
   activityLabel?: string | null;
+  activityBlocks?: ActivityBlock[];
   durationMinutes: number;
   targetQuestions?: number | null;
   correctQuestions?: number | null;

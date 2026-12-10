@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export interface DialogProps {
   isOpen: boolean;
@@ -24,6 +25,20 @@ export const Dialog: React.FC<DialogProps> = ({
   className,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [shouldRender, setShouldRender] = useState(isOpen);
+
+  useFocusTrap(dialogRef, isOpen && shouldRender);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setShouldRender(false);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,14 +58,21 @@ export const Dialog: React.FC<DialogProps> = ({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
+
+  const state = isOpen ? 'open' : 'closed';
 
   return createPortal(
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-standard"
+      data-state={state}
+      aria-hidden={!isOpen ? true : undefined}
+      className={cn(
+        'overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm',
+        !isOpen && 'pointer-events-none'
+      )}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (isOpen && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -59,19 +81,21 @@ export const Dialog: React.FC<DialogProps> = ({
         aria-modal="true"
         aria-labelledby="dialog-title"
         aria-describedby={description ? 'dialog-description' : undefined}
+        data-state={state}
+        tabIndex={-1}
         className={cn(
-          'w-full max-w-lg bg-surface/90 backdrop-blur-2xl border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]',
+          'overlay-panel w-full max-w-lg bg-surface-1 border border-line-strong rounded-panel overflow-hidden flex flex-col max-h-[90vh] outline-none',
           className
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-surface-muted/20">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-surface-2/50">
           <div>
-            <h2 id="dialog-title" className="text-base font-semibold text-text-primary">
+            <h2 id="dialog-title" className="text-base font-semibold text-ink">
               {title}
             </h2>
             {description && (
-              <p id="dialog-description" className="text-xs text-text-muted mt-0.5">
+              <p id="dialog-description" className="text-xs text-ink-muted-aa mt-0.5">
                 {description}
               </p>
             )}
@@ -85,13 +109,13 @@ export const Dialog: React.FC<DialogProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto text-sm text-text-secondary space-y-4">
+        <div className="p-6 overflow-y-auto text-sm text-ink-secondary space-y-4">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-white/[0.06] bg-surface-muted/20">
+          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line bg-surface-2/40">
             {footer}
           </div>
         )}

@@ -26,18 +26,18 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       role="region"
       aria-label={title}
       className={cn(
-        'flex flex-col items-center justify-center text-center rounded-lg max-w-sm mx-auto',
+        'flex flex-col items-center justify-center text-center rounded-card max-w-sm mx-auto',
         compact
           ? 'p-4 sm:p-6 my-2'
-          : 'p-6 sm:p-8 my-4 border border-border-subtle/80 bg-surface/30',
+          : 'p-6 sm:p-8 my-4 border border-line bg-surface-1',
         className
       )}
     >
-      <div className="w-10 h-10 rounded-lg bg-surface-elevated/70 border border-border flex items-center justify-center text-text-muted mb-3.5 shrink-0 shadow-xs">
+      <div className="w-10 h-10 rounded-control bg-surface-2 border border-line flex items-center justify-center text-ink-muted-aa mb-3.5 shrink-0">
         {icon || <Inbox className="w-5 h-5 stroke-[1.5]" />}
       </div>
-      <h3 className="text-sm font-semibold text-text-primary tracking-tight">{title}</h3>
-      <p className="text-xs text-text-secondary mt-1 leading-relaxed max-w-xs">
+      <h3 className="text-sm font-semibold text-ink tracking-tight">{title}</h3>
+      <p className="text-xs text-ink-muted-aa mt-1 leading-relaxed max-w-xs">
         {description}
       </p>
       {(action || secondaryAction) && (

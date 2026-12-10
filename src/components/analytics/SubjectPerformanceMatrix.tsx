@@ -26,7 +26,7 @@ export const SubjectPerformanceMatrix: React.FC<SubjectPerformanceMatrixProps> =
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border/80 text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+            <tr className="border-b border-line label-micro text-ink-muted-aa">
               <th className="py-2.5 px-3">Subject</th>
               <th className="py-2.5 px-3">Effort Share</th>
               <th className="py-2.5 px-3">Study Time</th>
@@ -36,48 +36,48 @@ export const SubjectPerformanceMatrix: React.FC<SubjectPerformanceMatrixProps> =
               <th className="py-2.5 px-3 text-right">Velocity</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60">
+          <tbody className="divide-y divide-line">
             {subjects.map((sub) => (
               <tr
                 key={sub.subjectId}
-                className="hover:bg-surface-elevated/40 transition-colors duration-fast"
+                className="hover:bg-surface-2/60 transition-colors duration-fast"
               >
-                <td className="py-3 px-3 font-medium text-text-primary">
+                <td className="py-3 px-3 font-medium text-ink">
                   {sub.subjectName}
                 </td>
 
                 <td className="py-3 px-3 w-36">
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                    <div className="flex justify-between text-[10px] font-mono text-ink-muted-aa">
                       <span>{sub.effortSharePercent}%</span>
                     </div>
-                    <div className="h-2 w-full bg-[#011425]/80 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-[inset_0_1px_2px_rgba(1,20,37,0.8)]">
+                    <div className="h-2 w-full bg-canvas rounded-pill overflow-hidden p-0.5 border border-line">
                       <div
                         style={{ width: `${sub.effortSharePercent}%` }}
-                        className="h-full bg-gradient-to-r from-[#1F4959] to-[#5C7C89] rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]"
+                        className="h-full bg-ink rounded-pill"
                       />
                     </div>
                   </div>
                 </td>
 
-                <td className="py-3 px-3 font-mono font-medium text-emerald-400">
+                <td className="py-3 px-3 font-mono font-medium text-data-correct">
                   {formatDuration(sub.studyMinutes)}
                 </td>
 
-                <td className="py-3 px-3 font-mono text-text-secondary">
+                <td className="py-3 px-3 font-mono text-ink-secondary">
                   {sub.sessionCount}
                 </td>
 
-                <td className="py-3 px-3 font-mono text-text-secondary">
+                <td className="py-3 px-3 font-mono text-ink-secondary">
                   {sub.attempted > 0 ? (
                     <span>
                       {sub.attempted}{' '}
-                      <span className="text-[10px] text-text-muted">
+                      <span className="text-[10px] text-ink-muted-aa">
                         ({sub.correct}/{sub.wrong})
                       </span>
                     </span>
                   ) : (
-                    <span className="text-text-muted">Time Only</span>
+                    <span className="text-ink-muted-aa">Time Only</span>
                   )}
                 </td>
 

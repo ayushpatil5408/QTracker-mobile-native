@@ -29,28 +29,34 @@ export const DraftRecoveryBanner: React.FC<DraftRecoveryBannerProps> = ({
     day: 'numeric',
   });
 
+  const totalMinutes =
+    draft.activityBlocks && draft.activityBlocks.length > 0
+      ? draft.activityBlocks.reduce((sum, b) => sum + (b.minutes || 0), 0)
+      : draft.durationMinutes || 60;
+
   return (
     <div
       role="region"
       aria-label="Unfinished draft recovery"
-      className="p-4 rounded-lg bg-surface-elevated/90 border border-primary/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-standard"
+      className="p-4 rounded-card bg-surface-1 border border-line-strong flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
       <div className="flex items-start sm:items-center gap-3">
-        <div className="p-2 rounded-md bg-primary/10 text-primary border border-primary/20 shrink-0">
+        <div className="p-2 rounded-control bg-surface-2 text-ink border border-line shrink-0">
           <Clock className="w-4 h-4" />
         </div>
         <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-text-primary">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="signal-dot" aria-hidden="true" />
+            <span className="text-xs font-semibold text-ink">
               Unfinished Draft Found
             </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono tabular-nums">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-pill bg-surface-2 border border-line text-ink-muted-aa font-mono tabular-nums">
               {formattedDate}, {formattedTime}
             </span>
           </div>
-          <p className="text-[11px] text-text-muted leading-relaxed">
+          <p className="text-[11px] text-ink-muted-aa leading-relaxed">
             {subjectName ? `Subject: ${subjectName}` : 'Study Session'} •{' '}
-            {formatDuration(draft.durationMinutes || 60)}
+            {formatDuration(totalMinutes)}
             {draft.targetQuestions != null ? ` • ${draft.targetQuestions} target Qs` : ''}
             {draft.notes ? ' • with notes' : ''}
           </p>
@@ -64,8 +70,8 @@ export const DraftRecoveryBanner: React.FC<DraftRecoveryBannerProps> = ({
           size="sm"
           onClick={onDiscard}
           isLoading={isDiscarding}
-          leftIcon={<Trash2 className="w-3.5 h-3.5 text-danger" />}
-          className="text-xs text-text-muted hover:text-danger hover:bg-danger/10"
+          leftIcon={<Trash2 className="w-3.5 h-3.5 text-signal-text" />}
+          className="text-xs text-ink-muted-aa hover:text-signal-text hover:bg-signal/10"
         >
           Discard
         </Button>

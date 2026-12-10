@@ -1,3 +1,5 @@
+import type { ActivityPurpose } from '@/types';
+
 export type HistoryDateRange = 'all_time' | 'today' | '7d' | '30d' | 'custom';
 
 export type SessionCharacteristic =
@@ -18,6 +20,7 @@ export interface HistoryFilters {
   subjectId: string; // 'all' or subject ID
   examId: string; // 'all' | 'no_exam' | exam ID
   characteristic: SessionCharacteristic;
+  activityPurpose?: ActivityPurpose | 'all';
   searchQuery: string;
 }
 

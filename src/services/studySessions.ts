@@ -1,4 +1,12 @@
 import { getRepositories } from '@/data/repositories';
+import {
+  hasAnyQuestionCounts,
+  legacyToBlocks,
+  normalizeActivityBlocks,
+  sumBlockMinutes,
+  syncLegacyActivityFromBlocks,
+  validateActivityBlocks,
+} from '@/lib/activityBlocks';
 import type {
   StudySession,
   StudySessionWithRelations,
@@ -45,9 +53,6 @@ export async function createStudySession(
   if (!input.studyDate) {
     return { data: null, error: 'Study date is required.' };
   }
-  if (!input.durationMinutes || input.durationMinutes <= 0) {
-    return { data: null, error: 'Duration must be greater than zero minutes.' };
-  }
   if (input.targetQuestions != null && input.targetQuestions < 0) {
     return { data: null, error: 'Target questions cannot be negative.' };
   }
@@ -76,15 +81,61 @@ export async function createStudySession(
     };
   }
 
+  let finalDurationMinutes: number;
+  let finalBlocks = input.activityBlocks;
+  let finalActivityType = input.activityType ?? 'question_solving';
+  let finalActivityLabel = input.activityLabel?.trim() || null;
+
+  if (input.activityBlocks !== undefined) {
+    const blockError = validateActivityBlocks(input.activityBlocks, {
+      targetQuestions: input.targetQuestions,
+      correctQuestions: input.correctQuestions,
+      wrongQuestions: input.wrongQuestions,
+      skippedQuestions: input.skippedQuestions,
+    });
+    if (blockError) {
+      return { data: null, error: blockError };
+    }
+    const normalized = normalizeActivityBlocks(input.activityBlocks);
+    const blocksSum = sumBlockMinutes(normalized);
+    if (
+      input.durationMinutes !== undefined &&
+      input.durationMinutes > 0 &&
+      Math.round(input.durationMinutes) !== blocksSum
+    ) {
+      return {
+        data: null,
+        error: `Duration (${Math.round(input.durationMinutes)}m) does not match the sum of activity blocks (${blocksSum}m).`,
+      };
+    }
+    finalBlocks = normalized;
+    finalDurationMinutes = blocksSum;
+    const synced = syncLegacyActivityFromBlocks(normalized);
+    finalActivityType = synced.activityType;
+    finalActivityLabel = synced.activityLabel;
+  } else {
+    if (!input.durationMinutes || input.durationMinutes <= 0) {
+      return { data: null, error: 'Duration must be greater than zero minutes.' };
+    }
+    finalDurationMinutes = Math.round(input.durationMinutes);
+    finalBlocks = legacyToBlocks({
+      durationMinutes: finalDurationMinutes,
+      activityType: finalActivityType,
+      activityLabel: finalActivityLabel,
+      hasQuestionCounts: hasAnyQuestionCounts(input),
+    });
+  }
+
   try {
     const repos = await getRepositories();
     const session = await repos.studySessions.create({
       subjectId: input.subjectId,
       examId: input.examId ?? null,
-      activityType: input.activityType ?? 'question_solving',
-      activityLabel: input.activityLabel?.trim() || null,
+      activityType: finalActivityType,
+      activityLabel: finalActivityLabel,
+      activityBlocks: finalBlocks,
       studyDate: input.studyDate,
-      durationMinutes: Math.round(input.durationMinutes),
+      durationMinutes: finalDurationMinutes,
       targetQuestions: input.targetQuestions ?? null,
       correctQuestions: input.correctQuestions ?? null,
       wrongQuestions: input.wrongQuestions ?? null,
@@ -122,7 +173,9 @@ export async function updateStudySession(
 
   try {
     const repos = await getRepositories();
-    const updated = await repos.studySessions.update(id, {
+    const existing = await repos.studySessions.getById(id);
+
+    const patch: UpdateStudySessionInput = {
       ...input,
       ...(input.durationMinutes !== undefined
         ? { durationMinutes: Math.round(input.durationMinutes) }
@@ -130,7 +183,87 @@ export async function updateStudySession(
       ...(input.notes !== undefined
         ? { notes: input.notes?.trim() || null }
         : {}),
-    });
+    };
+
+    if (input.activityBlocks !== undefined) {
+      const mergedCounts = {
+        targetQuestions:
+          input.targetQuestions !== undefined
+            ? input.targetQuestions
+            : existing?.targetQuestions ?? null,
+        correctQuestions:
+          input.correctQuestions !== undefined
+            ? input.correctQuestions
+            : existing?.correctQuestions ?? null,
+        wrongQuestions:
+          input.wrongQuestions !== undefined
+            ? input.wrongQuestions
+            : existing?.wrongQuestions ?? null,
+        skippedQuestions:
+          input.skippedQuestions !== undefined
+            ? input.skippedQuestions
+            : existing?.skippedQuestions ?? null,
+      };
+      const blockError = validateActivityBlocks(input.activityBlocks, mergedCounts);
+      if (blockError) {
+        return { data: null, error: blockError };
+      }
+      const normalized = normalizeActivityBlocks(input.activityBlocks);
+      const blocksSum = sumBlockMinutes(normalized);
+      if (
+        input.durationMinutes !== undefined &&
+        Math.round(input.durationMinutes) !== blocksSum
+      ) {
+        return {
+          data: null,
+          error: `Duration (${Math.round(input.durationMinutes)}m) does not match the sum of activity blocks (${blocksSum}m).`,
+        };
+      }
+      const synced = syncLegacyActivityFromBlocks(normalized);
+      patch.activityBlocks = normalized;
+      patch.durationMinutes = blocksSum;
+      patch.activityType = synced.activityType;
+      patch.activityLabel = synced.activityLabel;
+    } else if (
+      existing &&
+      (input.durationMinutes !== undefined || input.activityType !== undefined)
+    ) {
+      const nextDuration =
+        patch.durationMinutes ?? existing.durationMinutes;
+      const nextType = input.activityType ?? existing.activityType;
+      const nextLabel =
+        input.activityLabel !== undefined
+          ? input.activityLabel
+          : existing.activityLabel;
+      const hasCounts = hasAnyQuestionCounts({
+        targetQuestions:
+          input.targetQuestions !== undefined
+            ? input.targetQuestions
+            : existing.targetQuestions,
+        correctQuestions:
+          input.correctQuestions !== undefined
+            ? input.correctQuestions
+            : existing.correctQuestions,
+        wrongQuestions:
+          input.wrongQuestions !== undefined
+            ? input.wrongQuestions
+            : existing.wrongQuestions,
+        skippedQuestions:
+          input.skippedQuestions !== undefined
+            ? input.skippedQuestions
+            : existing.skippedQuestions,
+      });
+      if (!existing.activityBlocks || existing.activityBlocks.length <= 1) {
+        patch.activityBlocks = legacyToBlocks({
+          durationMinutes: nextDuration,
+          activityType: nextType,
+          activityLabel: nextLabel,
+          hasQuestionCounts: hasCounts,
+        });
+      }
+    }
+
+    const updated = await repos.studySessions.update(id, patch);
     const full = await repos.studySessions.getById(updated.id);
     return { data: full ?? updated, error: null };
   } catch (err) {

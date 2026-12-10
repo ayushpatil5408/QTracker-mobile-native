@@ -1,0 +1,64 @@
+name: Build iOS / iPadOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-ipa:
+    name: Build Unsigned IPA (iPhone + iPad)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build mobile web bundle
+        run: pnpm build:mobile
+
+      - name: Sync Capacitor iOS (including CocoaPods)
+        run: npx cap sync ios
+
+      - name: Archive unsigned iOS/iPadOS app
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "${RUNNER_TEMP}/QTracker.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned .ipa
+        run: |
+          mkdir -p "${RUNNER_TEMP}/ipa/Payload"
+          cp -R "${RUNNER_TEMP}/QTracker.xcarchive/Products/Applications/App.app" "${RUNNER_TEMP}/ipa/Payload/"
+          cd "${RUNNER_TEMP}/ipa"
+          zip -r "${GITHUB_WORKSPACE}/QTracker-unsigned.ipa" Payload
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QTracker-iPad-IPA
+          path: QTracker-unsigned.ipa
+          retention-days: 30

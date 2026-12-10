@@ -23,9 +23,9 @@ export const DraftStatusIndicator: React.FC<DraftStatusIndicatorProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-primary/10 border border-primary/30 text-primary"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-mono font-medium bg-surface-2 border border-line-strong text-ink"
       >
-        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-ink" aria-hidden="true" />
         <span>Submitting...</span>
       </div>
     );
@@ -36,7 +36,7 @@ export const DraftStatusIndicator: React.FC<DraftStatusIndicatorProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/10 border border-amber-500/30 text-amber-400"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-mono font-medium bg-data-skipped/15 border border-data-skipped/35 text-data-skipped"
       >
         <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>
@@ -53,7 +53,7 @@ export const DraftStatusIndicator: React.FC<DraftStatusIndicatorProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-400"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-mono font-medium bg-data-correct/15 border border-data-correct/35 text-data-correct"
       >
         <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>Ready to submit</span>
@@ -66,9 +66,9 @@ export const DraftStatusIndicator: React.FC<DraftStatusIndicatorProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-surface-elevated/70 border border-border text-text-muted"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-mono font-medium bg-surface-2 border border-line text-ink-muted-aa"
       >
-        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-ink" aria-hidden="true" />
         <span>Saving draft...</span>
       </div>
     );
@@ -85,11 +85,11 @@ export const DraftStatusIndicator: React.FC<DraftStatusIndicatorProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-surface-elevated/50 border border-border/60 text-text-secondary"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill text-[11px] font-mono font-medium bg-surface-2 border border-line text-ink-secondary"
       >
-        <HardDrive className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
+        <HardDrive className="w-3 h-3 text-ink-muted-aa shrink-0" aria-hidden="true" />
         <span>Draft saved locally at {timeStr}</span>
-        <Check className="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true" />
+        <Check className="w-3 h-3 text-data-correct shrink-0" aria-hidden="true" />
       </div>
     );
   }

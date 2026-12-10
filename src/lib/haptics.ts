@@ -19,6 +19,15 @@ export async function triggerWarningHaptic(): Promise<void> {
   }
 }
 
+export async function triggerErrorHaptic(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await Haptics.notification({ type: NotificationType.Error });
+  } catch {
+    // Non-blocking
+  }
+}
+
 export async function triggerImpactHaptic(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {

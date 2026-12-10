@@ -1,4 +1,8 @@
 import { getRepositories } from '@/data/repositories';
+import {
+  sumBlockMinutes,
+  syncLegacyActivityFromBlocks,
+} from '@/lib/activityBlocks';
 import { generateUuid } from '@/lib/uuid';
 import type { StudySessionDraft, StudySessionDraftInput } from '@/types/draft';
 
@@ -12,16 +16,35 @@ export async function saveDraft(
 ): Promise<StudySessionDraft> {
   const repos = await getRepositories();
   const id = input.id?.trim() || `draft_${generateUuid()}`;
+  const hasBlocks = Boolean(input.activityBlocks && input.activityBlocks.length > 0);
+  const blocksToStore = hasBlocks
+    ? input.activityBlocks!.map((b) => ({
+        id: b.id?.trim() || generateUuid(),
+        purpose: b.purpose,
+        ...(b.purpose === 'custom'
+          ? { customLabel: (b.customLabel ?? '').trim().slice(0, 40) }
+          : {}),
+        minutes: Number.isFinite(b.minutes) ? Math.max(0, Math.round(b.minutes)) : 0,
+      }))
+    : undefined;
+  const synced = blocksToStore
+    ? syncLegacyActivityFromBlocks(blocksToStore)
+    : null;
+  const durationMinutes = Number.isFinite(input.durationMinutes)
+    ? Math.max(0, Math.round(input.durationMinutes))
+    : blocksToStore
+      ? sumBlockMinutes(blocksToStore)
+      : 0;
+
   return repos.drafts.upsert({
     id,
     subjectId: input.subjectId ?? '',
     examId: input.examId ?? null,
-    activityType: input.activityType ?? 'question_solving',
-    activityLabel: input.activityLabel ?? null,
+    activityType: synced?.activityType ?? input.activityType ?? 'question_solving',
+    activityLabel: synced ? synced.activityLabel : input.activityLabel ?? null,
+    activityBlocks: blocksToStore,
     studyDate: input.studyDate,
-    durationMinutes: Number.isFinite(input.durationMinutes)
-      ? Math.max(0, Math.round(input.durationMinutes))
-      : 0,
+    durationMinutes,
     targetQuestions: input.targetQuestions ?? null,
     correctQuestions: input.correctQuestions ?? null,
     wrongQuestions: input.wrongQuestions ?? null,

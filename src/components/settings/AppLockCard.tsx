@@ -110,10 +110,10 @@ export const AppLockCard: React.FC = () => {
   };
 
   return (
-    <Card variant="glass">
+    <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] text-white border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)]">
+          <div className="p-2 rounded-control bg-surface-2 text-ink border border-line">
             <Lock className="w-4 h-4" />
           </div>
           <div>
@@ -128,13 +128,13 @@ export const AppLockCard: React.FC = () => {
 
       <CardContent className="space-y-4">
         {message && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-control bg-data-correct/15 border border-data-correct/35 text-data-correct text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{message}</span>
           </div>
         )}
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-red-200 text-xs">
+          <div className="p-3 rounded-control bg-signal/15 border border-signal/35 text-signal-text text-xs">
             {error}
           </div>
         )}

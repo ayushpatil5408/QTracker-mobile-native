@@ -53,23 +53,24 @@ export const OnboardingScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#011425] text-white flex items-center justify-center p-5 safe-area-all">
-      <div className="w-full max-w-md rounded-3xl bg-[#1F4959]/45 backdrop-blur-xl border border-white/15 p-6 sm:p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-[#5C7C89]/30 border border-white/20 flex items-center justify-center">
-            <Sparkles className="w-6 h-6 text-[#93C5FD]" />
+    <div className="min-h-screen w-full bg-canvas bg-dot-grid text-ink flex items-center justify-center p-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-md surface-panel rounded-panel p-6 sm:p-8 page-enter">
+        <div className="flex items-center gap-3.5 mb-6">
+          <div className="w-12 h-12 rounded-control bg-surface-2 border border-line-strong flex items-center justify-center relative">
+            <Sparkles className="w-5 h-5 text-ink" />
+            <span className="signal-dot absolute top-2 right-2" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight font-display">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Welcome to QTracker
             </h1>
-            <p className="text-xs text-[#A5C0CE]">
+            <p className="label-micro text-ink-muted-aa mt-1">
               100% Private · Stored Locally on Device
             </p>
           </div>
         </div>
 
-        <p className="text-sm text-[#D1E3EC] mb-6 leading-relaxed">
+        <p className="text-sm text-ink-secondary mb-6 leading-relaxed">
           Your academic performance cockpit runs completely offline in on-device
           SQLite. Set up your local profile to get started.
         </p>
@@ -78,7 +79,7 @@ export const OnboardingScreen: React.FC = () => {
           <div>
             <label
               htmlFor="onboarding-name"
-              className="block text-xs font-semibold uppercase tracking-wider text-[#A5C0CE] mb-2"
+              className="block label-micro text-ink-muted-aa mb-2"
             >
               Your Name
             </label>
@@ -96,7 +97,7 @@ export const OnboardingScreen: React.FC = () => {
           <div>
             <label
               htmlFor="onboarding-timezone"
-              className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#A5C0CE] mb-2"
+              className="flex items-center gap-1.5 label-micro text-ink-muted-aa mb-2"
             >
               <Clock className="w-3.5 h-3.5" />
               Timezone
@@ -105,10 +106,10 @@ export const OnboardingScreen: React.FC = () => {
               id="onboarding-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl bg-[#011425]/70 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#5C7C89]"
+              className="w-full min-h-[44px] rounded-control bg-surface-2 border border-line hover:border-line-strong px-3.5 py-2.5 text-base sm:text-sm pointer-coarse:text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
             >
               {timezoneOptions.map((tz) => (
-                <option key={tz} value={tz} className="bg-[#011425] text-white">
+                <option key={tz} value={tz} className="bg-surface-2 text-ink">
                   {tz}
                 </option>
               ))}
@@ -116,7 +117,10 @@ export const OnboardingScreen: React.FC = () => {
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200">
+            <div
+              role="alert"
+              className="rounded-control bg-signal/15 border border-signal/35 px-3.5 py-2.5 text-xs text-signal-text font-medium"
+            >
               {error}
             </div>
           )}
@@ -130,8 +134,8 @@ export const OnboardingScreen: React.FC = () => {
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-white/10 flex items-center gap-2 text-xs text-[#A5C0CE]">
-          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="mt-6 pt-4 border-t border-line flex items-center gap-2.5 text-xs text-ink-muted-aa">
+          <ShieldCheck className="w-4 h-4 text-data-correct shrink-0" />
           <span>
             No account, no cloud sync, no network required. Export backups anytime
             in Settings.

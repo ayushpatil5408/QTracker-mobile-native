@@ -13,6 +13,7 @@ import {
   calculateAccuracy,
   aggregatePeriodSummary,
 } from '@/lib/metrics';
+import { sessionHasActivityPurpose } from '@/lib/activityBlocks';
 import { formatYMD, addDays } from '@/services/analytics';
 import type {
   HistoryFilters,
@@ -97,6 +98,13 @@ export function filterHistorySessions(
     } else if (filters.characteristic === 'has_accuracy') {
       // Accuracy is only defined when attempted > 0
       if (attempted <= 0) {
+        return false;
+      }
+    }
+
+    // 4b. Activity Purpose filter
+    if (filters.activityPurpose && filters.activityPurpose !== 'all') {
+      if (!sessionHasActivityPurpose(session, filters.activityPurpose)) {
         return false;
       }
     }

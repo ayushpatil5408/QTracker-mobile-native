@@ -180,10 +180,10 @@ export const DataSafetyCard: React.FC<DataSafetyCardProps> = ({
   };
 
   return (
-    <Card variant="glass">
+    <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-gradient-to-b from-[#1F4959] to-[#011425] text-white border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_10px_rgba(1,20,37,0.5)]">
+          <div className="p-2 rounded-control bg-surface-2 text-ink border border-line">
             <Database className="w-4 h-4" />
           </div>
           <div>
